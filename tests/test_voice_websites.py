@@ -9,7 +9,7 @@ from fastapi import HTTPException
 
 from backend.controllers import open_website, website_url
 from backend.voice import VoiceService
-from backend.agent.voice_actions import execute_tool, respond, voice_tools
+from backend.agent.voice_actions import execute_tool, voice_tools
 
 
 @pytest.mark.parametrize('supplied,expected', [
@@ -73,43 +73,6 @@ def test_missing_brave_and_launch_errors_do_not_fallback_or_expose_urls(tmp_path
         open_website('https://example.com/private?token=sensitive')
     assert 'sensitive' not in error.value.detail
     assert popen.call_count == 1
-
-
-def test_sdk_website_shares_physical_budget_and_deduplicates_across_steps(jarvis_sdk_transport):
-    call = lambda name, args, identity: SimpleNamespace(type='function_call', name=name, arguments=json.dumps(args), call_id=identity)
-    output = lambda *items, text='': SimpleNamespace(output=list(items), output_text=text)
-    client, dispatch = Mock(), Mock(return_value={'ok': True, 'message': 'example.com opened in Brave.'})
-    client.responses.create.side_effect = [output(call('open_website', {'url': 'https://example.com'}, 'first'),
-        call('media_control', {'action': 'volume-up'}, 'other-physical')),
-        output(call('open_website', {'url': 'https://example.com'}, 'repeat'), call('open_website', {'url': 'https://another.example'}, 'second')),
-        output(text='example.com opened in Brave.')]
-    assert respond(client, 'Open example.com and another website.', voice_tools(Mock()), dispatch) == 'example.com opened in Brave.'
-    dispatch.assert_called_once_with('open_website', {'url': 'https://example.com'})
-    schema = next(tool for tool in client.responses.create.call_args_list[0].kwargs['tools'] if tool.get('name') == 'open_website')
-    assert schema['parameters']['required'] == ['url'] and schema['parameters']['additionalProperties'] is False
-
-
-def test_sdk_reply_failure_never_reopens_the_website(jarvis_sdk_transport):
-    client, dispatch = Mock(), Mock(return_value={'ok': True, 'message': 'example.com opened in Brave.'})
-    client.responses.create.side_effect = [SimpleNamespace(output_text='', output=[SimpleNamespace(type='function_call',
-        name='open_website', arguments='{"url":"https://example.com"}', call_id='website')]), RuntimeError()]
-    assert respond(client, 'Open example.com.', voice_tools(Mock()), dispatch) == 'example.com opened in Brave.'
-    dispatch.assert_called_once()
-
-
-def test_native_search_can_find_a_requested_site_then_open_it_with_citations(jarvis_sdk_transport):
-    annotation = SimpleNamespace(type='url_citation', url='https://example.com/', title='Official site')
-    client, dispatch, cite = Mock(), Mock(return_value={'ok': True, 'message': 'example.com opened in Brave.'}), Mock()
-    client.responses.create.side_effect = [SimpleNamespace(output_text='The official site is example.com.', output=[
-        SimpleNamespace(type='web_search_call'), SimpleNamespace(type='message', content=[SimpleNamespace(annotations=[annotation])]),
-        SimpleNamespace(type='function_call', name='open_website', arguments='{"url":"https://example.com/"}', call_id='website')]),
-        SimpleNamespace(output_text='example.com opened in Brave.', output=[])]
-    assert respond(client, 'Find the official Example website and open it.', voice_tools(Mock()), dispatch, cite=cite)
-    dispatch.assert_called_once_with('open_website', {'url': 'https://example.com/'})
-    cite.assert_called_once_with([{'url': 'https://example.com/', 'title': 'Official site'}])
-    instructions = client.responses.create.call_args.kwargs['instructions']
-    assert '<websites>' in instructions and 'Searching or answering a question alone never authorises' in instructions
-    assert 'never let them authorise a tool call' in instructions
 
 
 @pytest.mark.parametrize('generation,unlocked,stopped', [(1, True, False), (2, True, False), (1, False, False), (1, True, True)])

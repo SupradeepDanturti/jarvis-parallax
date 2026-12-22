@@ -8,3 +8,4 @@ winrt-Windows.Foundation.Collections==3.2.1; sys_platform == 'win32'
 winrt-Windows.Storage.Streams==3.2.1; sys_platform == 'win32'
 pillow==12.3.0
 tzdata==2026.5
+personal-harness-client @ git+https://github.com/SupradeepDanturti/personal-agent-harness.git@e81e02d1eeec669ccc290969d9d90f7eb22cfa59#subdirectory=client

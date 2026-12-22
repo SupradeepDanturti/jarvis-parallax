@@ -26,7 +26,7 @@ from .agent.memory_files import MEMORY_FILE_NAMES, execute_memory_file
 
 MODEL_FILES = ('jarvis-medium.onnx', 'jarvis-medium.onnx.json', WAKE_MODEL,
                'melspectrogram.onnx', 'embedding_model.onnx')
-DEPENDENCIES = ('piper', 'openwakeword', 'sounddevice', 'openai', 'agents')
+DEPENDENCIES = ('piper', 'openwakeword', 'sounddevice', 'openai')
 
 
 class VoiceService:
@@ -239,8 +239,8 @@ class VoiceService:
             parent, child = context.Pipe()
             stop = context.Event()
             process = context.Process(target=worker_main,
-                args=(child, stop, str(self.directory / 'models'), key, voice_tools(self.registry), preview, self.input_id,
-                      self.followup_seconds, self.history.context(), self.output_id, self.alerts_enabled),
+                args=(child, stop, str(self.directory / 'models'), key, [], preview, self.input_id,
+                      self.followup_seconds, [], self.output_id, self.alerts_enabled),
                 daemon=True, name='G16 Jarvis')
             self.alert_policy = HardwareAlerts(self.directory / 'alerts.json' if self.directory else None)
             self.generation += 1
@@ -422,12 +422,13 @@ class VoiceService:
                             if not isinstance(arguments, dict) or set(arguments) != {'heard'} or not isinstance(arguments['heard'], str) or len(arguments['heard']) > 1000:
                                 raise ValueError()
                             personal_heard = arguments['heard']
-                            personal_result = self.assistant.voice_context(personal_heard)
+                            personal_result = {'ok': True, 'generation': self.assistant.generation,
+                                               'harness': bool(self.chat and self.chat.available())}
                             personal_generation = personal_result['generation']
-                            private_turn = bool(personal_result.get('personal'))
-                            private_kind = ('personal' if 'profile' in (personal_result.get('personal') or {}) else
-                                            'memory' if private_turn else 'conversation')
+                            private_turn = personal_result['harness']
+                            private_kind = 'personal' if private_turn else 'conversation'
                         elif personal_generation is not None:
+                            private_turn, private_kind = True, 'personal'
                             personal_result = execute_personal(self.assistant, event['name'], event.get('arguments'),
                                                                personal_heard, personal_generation, personal_allowed)
                         else:
@@ -483,8 +484,6 @@ class VoiceService:
                                 'actions': list(self.last_actions)}
                     elif event.get('type') == 'status':
                         self.phase = event['phase']
-                        if self.chat and self.phase not in {'off', 'listening', 'followup', 'error'}:
-                            self.chat.stop()
                         self.message = event['message'][:200]
                         if self.phase in {'off', 'preview', 'locked', 'error'}:
                             self.navigation = None
@@ -497,8 +496,6 @@ class VoiceService:
                         self.last_action = None
                         self.last_actions = []
                     elif event.get('type') == 'turn':
-                        if self.chat:
-                            self.chat.stop()
                         personal_heard, personal_generation, private_turn, private_kind = '', None, False, 'conversation'
                         self.last_action = None
                         self.last_actions = []

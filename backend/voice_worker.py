@@ -8,7 +8,8 @@ import re
 import secrets
 import time
 import wave
-from .agent.voice_actions import respond, rest_entry_requested, rest_wake_requested, intro_requested
+from .agent.dashboard import Controls, HarnessError, workspace
+from .agent.voice_actions import spoken_reply, rest_entry_requested, rest_wake_requested, intro_requested
 from .voice_wake import WAKE_MODEL, WAKE_PHRASE, WAKE_THRESHOLD
 
 
@@ -222,7 +223,6 @@ def worker_main(pipe, stop, model_directory, key, tools, preview=False, input_id
                      embedding_model_path=str(directory / 'embedding_model.onnx'))
         client = OpenAI(api_key=key, base_url='https://api.openai.com/v1', timeout=15, max_retries=0)
         key = None
-        context = list(history or [])[-12:]
         followup = False
 
         def dispatch(name, arguments):
@@ -314,18 +314,24 @@ def worker_main(pipe, stop, model_directory, key, tools, preview=False, input_id
                     normalized = re.sub(r'^(?:hey\s+)?jarvis[,\s:]*|[,\s]+jarvis$', '', normalized).strip()
                     end_conversation = normalized in {'thanks', 'thank you', "that's all", 'that is all', 'never mind', 'goodbye'}
                     sources = []
-                    personal = dispatch('assistant_context', {'heard': text}) if not end_conversation and not intro_requested(text) else {}
-                    if personal.get('ok') and isinstance(personal.get('history'), list):
-                        context = personal['history']
-                    reply = 'Very good, sir.' if end_conversation else respond(client, text, tools, dispatch, allowed,
-                                                                             context, cite=sources.extend,
-                                                                             personal_context=personal.get('personal'),
-                                                                             memory_files=personal.get('memoryFilesEnabled', False))
+                    if end_conversation:
+                        reply = 'Very good, sir.'
+                    elif intro_requested(text):
+                        reply = dispatch('play_intro', {}).get('message', '')
+                    else:
+                        availability = dispatch('assistant_context', {'heard': text})
+                        if not availability.get('harness'):
+                            raise HarnessError('Enable the personal assistant and connect the workspace on the PC.')
+                        harness = workspace(directory.parent)
+                        reply = spoken_reply(harness.ask(text, allowed, dispatch=Controls(text, dispatch, allowed)))
                     if reply and allowed():
                         pipe.send({'type': 'exchange', 'heard': text, 'reply': reply, 'sources': sources})
-                        context = [*context, {'role': 'user', 'content': text}, {'role': 'assistant', 'content': reply}][-12:]
                         speak(reply)
                         followup = bool(followup_seconds) and not end_conversation
+                except HarnessError as error:
+                    if allowed():
+                        status('error', str(error))
+                    followup = False
                 except Exception as error:
                     # API exceptions can contain request information. Never emit their contents.
                     code = getattr(error, 'status_code', None)

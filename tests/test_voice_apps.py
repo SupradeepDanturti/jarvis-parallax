@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from backend.controllers import AppRegistry
 from backend.main import create_app
 from backend.voice import VoiceService
-from backend.agent.voice_actions import execute_tool, respond, voice_tools
+from backend.agent.voice_actions import execute_tool, voice_tools
 
 
 @pytest.fixture
@@ -106,45 +106,6 @@ def test_unselected_launch_revalidates_availability_and_discovery(inventory, con
         with pytest.raises(HTTPException):
             registry.launch_voice(identity)
     launch.assert_not_called()
-
-
-def test_new_apps_and_removal_reach_an_enabled_worker_without_restarting(inventory, jarvis_sdk_transport):
-    registry, rows, desktop = inventory
-    startup_tools = voice_tools(registry)
-    assert not registry.discovered_at  # No expensive Windows inventory in voice startup.
-    new = desktop('detected-' + 'd' * 24, 'Newly installed editor')
-    rows.append(new)
-    client = Mock()
-    def call(name, arguments, identity):
-        return SimpleNamespace(type='function_call', name=name, arguments=json.dumps(arguments), call_id=identity)
-    def output(*items, text=''):
-        return SimpleNamespace(output=list(items), output_text=text)
-    client.responses.create.side_effect = [output(call('list_apps', {}, 'discover')),
-        output(call('launch_app', {'id': new['id']}, 'launch')), output(text='Opening Newly installed editor.')]
-    with patch.object(registry, '_launch', return_value={'ok': True, 'message': 'Opening Newly installed editor.'}) as launch:
-        dispatch = Mock(side_effect=lambda name, args: execute_tool(name, args, registry, Mock()))
-        assert respond(client, 'Open Newly installed editor.', startup_tools, dispatch) == 'Opening Newly installed editor.'
-        launch.assert_called_once_with(new)
-    assert [item.args[0] for item in dispatch.call_args_list] == ['list_apps', 'launch_app']
-    assert len(registry.apps) == 1
-    rows.remove(new)
-    registry.discovered_at = 0
-    assert new['id'] not in {app['id'] for app in registry.voice_catalog()}
-    with patch.object(registry, '_launch') as launch, pytest.raises(HTTPException):
-        registry.launch_voice(new['id'])
-    launch.assert_not_called()
-
-
-@pytest.mark.parametrize('discovery', [None, {'ok': False, 'apps': []}, {'ok': True, 'apps': [{'id': 'other', 'name': 'Other'}]}])
-def test_sdk_requires_this_turns_successful_discovery_before_launch(inventory, jarvis_sdk_transport, discovery):
-    registry, rows, _ = inventory
-    client, dispatch = Mock(), Mock(return_value=discovery)
-    call = lambda name, args: SimpleNamespace(type='function_call', name=name, arguments=json.dumps(args), call_id=name)
-    output = lambda *items, text='': SimpleNamespace(output=list(items), output_text=text)
-    turns = [] if discovery is None else [output(call('list_apps', {}))]
-    client.responses.create.side_effect = [*turns, output(call('launch_app', {'id': rows[0]['id']})), output(text='Which app would you like?')]
-    assert respond(client, 'Open an editor.', voice_tools(registry), dispatch) == 'Which app would you like?'
-    assert all(item.args[0] == 'list_apps' for item in dispatch.call_args_list)
 
 
 def test_empty_or_failed_discovery_is_not_an_old_or_invented_list(inventory):
@@ -264,22 +225,3 @@ def test_discovery_pipe_has_time_for_fixed_windows_reads_but_launch_deadline_sta
         with patch('backend.voice_worker.time.monotonic', side_effect=[0, 6]):
             result = request_tool_action(pipe, stop, name, {}, lambda: True, Mock())
         assert result['ok'] is (name == 'list_apps')
-
-
-def test_parallel_app_and_scene_discovery_have_independent_slots(inventory, jarvis_sdk_transport):
-    from backend.ambient import ambient_options
-    registry, rows, _ = inventory
-    scene = ambient_options()[0]
-    client, navigate = Mock(), Mock(return_value={'ok': True, 'message': 'Scene requested.'})
-    call = lambda name, args: SimpleNamespace(type='function_call', name=name, arguments=json.dumps(args), call_id=name)
-    output = lambda *items, text='': SimpleNamespace(output=list(items), output_text=text)
-    client.responses.create.side_effect = [output(call('list_apps', {}), call('list_ambient_scenes', {}), call('system_status', {})),
-        output(call('launch_app', {'id': rows[0]['id']}), call('show_ambient', {'scene': scene['id']})),
-        output(text='Opening your editor and requesting the scene.')]
-    telemetry = SimpleNamespace(latest={'cpu': {'usage': 12}, 'memory': {'percent': 34}, 'gpu': None})
-    dispatch = Mock(side_effect=lambda name, args: execute_tool(name, args, registry, telemetry, navigate=navigate))
-    with patch.object(registry, '_launch', return_value={'ok': True, 'message': 'Opening editor.'}) as launch:
-        assert respond(client, 'Open my editor, select an Ambient scene and read my CPU.', voice_tools(registry), dispatch)
-        launch.assert_called_once_with(rows[0])
-    navigate.assert_called_once_with('ambient', scene=scene['id'])
-    assert [item.args[0] for item in dispatch.call_args_list] == ['list_apps', 'list_ambient_scenes', 'system_status', 'launch_app', 'show_ambient']

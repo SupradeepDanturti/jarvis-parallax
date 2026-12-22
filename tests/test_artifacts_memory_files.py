@@ -13,7 +13,6 @@ from backend.agent.artifacts import ArtifactStore, prepare_artifact, artifact_to
 from backend.agent.memory import MemoryStore
 from backend.agent.memory_files import MemoryFiles, execute_memory_file, memory_file_tools
 from backend.agent.service import AssistantService
-from backend.agent.voice_actions import respond
 from backend.main import create_app
 from backend.voice_history import VoiceHistory
 from backend.voice import VoiceService
@@ -245,34 +244,3 @@ def test_spoken_parent_writes_same_markdown_recalled_by_typed_context(tmp_path, 
 def call(name, arguments, identity):
     return SimpleNamespace(output_text='', output=[SimpleNamespace(type='function_call', name=name,
                            arguments=json.dumps(arguments), call_id=identity)])
-
-
-def test_real_runner_creates_and_opens_pdf_and_writes_evidenced_memory(tmp_path, jarvis_sdk_transport):
-    store = ArtifactStore(VoiceHistory(tmp_path))
-    client = Mock()
-    created = {}
-    def transport(**kwargs):
-        if not created:
-            return call('create_artifact', {'title': 'My report', 'format': 'pdf', 'content': '# Report\nA complete local report.'}, 'create')
-        if len(created) == 1:
-            created['opened'] = True
-            return call('open_artifact', {'id': created['id']}, 'open')
-        return SimpleNamespace(output=[], output_text='Your report is ready.')
-    def dispatch(name, arguments):
-        result = store.dispatch(name, arguments, lambda screen, **options: {'ok': True, 'message': 'Artifact opened.'})
-        if name == 'create_artifact':
-            created['id'] = result['id']
-        return result
-    client.responses.create.side_effect = transport
-    assert respond(client, 'Create and open a PDF report', artifact_tools(), dispatch) == 'Your report is ready.'
-    assert store.get(created['id'])['content'].startswith(b'%PDF-')
-    assert client.responses.create.call_args_list[0].kwargs['max_output_tokens'] == 8000
-    service = AssistantService(store.history, tmp_path, unlocked=lambda: True)
-    service.enable(True)
-    heard = 'I am vegetarian.'
-    revision = service.files.read('diet.md')['revision']
-    client.responses.create.side_effect = [call('list_memories', {}, 'list'), call('read_memory', {'name': 'diet.md'}, 'read'),
-         call('write_memory', {'name': 'diet.md', 'content': '# Diet\n- I am vegetarian.', 'revision': revision, 'evidence': heard}, 'write'),
-         SimpleNamespace(output=[], output_text='Added to memory diet.md.')]
-    result = respond(client, heard, memory_file_tools(), lambda name, args: execute_memory_file(service, name, args, heard, service.generation, lambda: True))
-    assert 'diet.md' in result and 'vegetarian' in (tmp_path/'memory/diet.md').read_text(encoding='utf-8')

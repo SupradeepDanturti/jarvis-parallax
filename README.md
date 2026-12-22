@@ -37,7 +37,7 @@ Actual frontend captures with sample telemetry, games, conversation, memory and 
 
 </details>
 
-**Chat with Jarvis — one conversation for voice and typing**
+**Earlier Jarvis chat before the harness integration**
 
 ![Shared Jarvis chat with a sample reply and artifact Open and Download links](docs/screenshots/chat.jpg)
 
@@ -121,11 +121,11 @@ Actual frontend captures with sample telemetry, games, conversation, memory and 
 
 Read [the dashboard specification](spec/SPEC.md) for the complete target, implementation decisions, security model, and roadmap. All specifications and design plans are indexed in [spec/](spec/README.md).
 
-**Chat with Jarvis:** open **More → Chat with Jarvis** on the PC or an approved tablet. Speak or type into the same conversation: both use the same agent, tools, memories and recent context. Chat requires enabled Personal assistant and the configured OpenAI key/optional Jarvis dependencies; microphone listening and audio models can stay off. Approved browsers can see the shared conversation, including personal voice exchanges, while the PC is unlocked. Only the PC owner manages keys/accounts or clears conversation history. See [unified chat](spec/CHAT_SPEC.md).
+**Chat with Jarvis** opens the [shared personal harness](spec/CHAT_SPEC.md) on any approved browser while the PC is unlocked. Install the pinned client with the dashboard requirements, start the matching harness server and link it once on Windows. Typed chat uses the selected harness model and needs no separate OpenAI key.
 
-**Local memory:** Jarvis saves durable facts you tell it into Markdown files in **`.state/private/voice/memory/`**, such as `profile.md`, `diet.md` and `preferences.md`. Voice and chat share these files, with local memory **on by default**. Inspect, edit, download, delete or disable them on the PC at **More → Personalization → Memory**. Relevant file text is sent to OpenAI for enabled assistant turns. Calendar/Sheets, briefing preferences and earlier reviewed facts still require **Use personal context with Jarvis**; local file memory has its own switch. Earlier saved facts migrate to `reviewed-facts.md` with approval state preserved.
+**Memory** in the workspace is shared with the harness. Earlier Jarvis Markdown files and personal settings remain available under Personalization. They are not automatically imported.
 
-**Artifacts:** ask Jarvis to build an interactive HTML page, JavaScript/CSS source, Markdown, text, JSON, CSV or a PDF. Open and download the result from its chat reply or **More → Artifacts** on the PC/tablet. HTML interactions run in an isolated preview; PDFs render locally. The newest twenty artifacts persist on this PC. See [artifacts and Markdown memory](spec/ARTIFACTS_MEMORY_SPEC.md) for limits, privacy and examples.
+**Artifacts** open inside the workspace. More → Saved Jarvis files opens the earlier local archive.
 
 **Desk experience:** **More → Now playing** shows the Windows-selected Spotify/Brave session's artwork, title and artist, with session-specific playback controls and progress/seeking when supported. **Clock → Focus timer** adds a shared PC countdown. **More → System & controls → Tablet settings** holds opt-in night dimming, slow rotation, context switching and timer settings. **Hardware** has optional read-only HWiNFO sensor mapping; real extra readings remain unavailable until the owner enables and verifies the provider. See [SETUP.md](SETUP.md#now-playing-focus-and-automatic-display) and the original [experience plan](spec/EXPERIENCE_PLAN.md).
 
@@ -295,15 +295,15 @@ Open **More → Jarvis** on the approved laptop browser. Expand **Manage API key
 
 Choose a **PC microphone**, **Preview voice**, then **Turn on Jarvis**. The same microphone dropdown is also in **More → System & controls**, with an **Open Jarvis** shortcut. Selection persists across restarts. Tap the refresh arrow after connecting a webcam/headset. Stereo Mix is excluded; the integrated webcam's nearby microphone is Windows' Microphone Array. Headset/USB inputs are listed when Windows exposes a compatible capture device. The user's Logitech is **Microphone (Logi Webcam C920e)**.
 
-Say “Jarvis, open YouTube,” “open Discord,” “turn the volume down,” or “how much memory am I using?” Wake detection and the synthetic Jarvis-style voice run locally on the CPU. The short command clip/text and tool results go to OpenAI. Jarvis can open available apps from the full **Detected Windows apps** catalog as well as saved shortcuts, even when they are not selected for the Apps screen. It discovers the current IDs/names before choosing one; opening an app does not save a shortcut. Media controls and hardware status are also supported; no arbitrary shell, shutdown or smart-home control.
+Say “Jarvis, open YouTube,” “open Discord,” “turn the volume down,” or “how much memory am I using?” Wake detection and the synthetic Jarvis-style voice run locally on the CPU. The short command clip goes to OpenAI for transcription. Conversational text and tool results go to the selected harness provider. Jarvis can open available apps from the full **Detected Windows apps** catalog as well as saved shortcuts, even when they are not selected for the Apps screen. It discovers the current IDs/names before choosing one; opening an app does not save a shortcut. Media controls and hardware status are also supported; no arbitrary shell, shutdown or smart-home control.
 
-Ask **“Jarvis, open Wikipedia”** or give a website address to open it in Brave. The agent can supply a complete HTTP or HTTPS URL for your requested website, without a saved shortcut. Uncertain site names use native web search to find the official address; ambiguous requests prompt a question. Website opening shares the one PC-control limit with app/media actions. This requests a browser tab; it does not confirm page loading or interact with accounts/forms.
+Ask Jarvis to open a specific HTTP or HTTPS address in Brave. The address must appear in the request. Website content cannot authorize another launch.
 
 Say **“Jarvis, introduce yourself”** or **“play your introduction”** to hear the saved introduction through your selected Jarvis speaker. Its wording lives in **`backend/agent/jarvis_intro.txt`**, read on each request and limited to five hundred characters so it plays in full. The exact commands use the recognized transcript directly; no conversation-model request is needed, though speech transcription still uses OpenAI. Other introduction requests can use the registered `play_intro` tool and always speak the saved wording. It never plays automatically at startup. The system prompt now includes contextual persona examples for clear confirmations, occasional dry wit and factual capabilities.
 
-The **OpenAI Agents SDK** handles conversation turns with parallel tool calling enabled and tracing disabled. Ask **“Open Steam, show games and read my CPU”** to combine one PC control, one screen request and one hardware read. Parent dispatch remains serialized, and repeated tool calls reuse their original result. The spoken-style system prompt is editable in **`backend/agent/jarvis_prompt.txt`** and loaded each turn. Update the optional voice dependencies before restarting after this migration.
+The shared harness handles conversations. Jarvis checks the current Windows session, device approval and action limits before executing local controls. Discover app and scene IDs before selecting them.
 
-OpenAI uses **GPT Transcribe** (`gpt-transcribe`) for speech recognition and **GPT-6 Luna** (`gpt-6-luna`, reasoning effort `none`) for command interpretation and replies. Piper generates the final voice locally, routed to the **Jarvis speaker** independently of Windows’ default output. **Auto · built-in speakers** selects the Realtek speaker endpoint rather than headphones. You can select another detected speaker on Jarvis or System & controls; changing it requires Jarvis to be off. If the speaker disappears, Jarvis reports an error instead of switching to headphones. The system prompt asks for Jarvis-style British phrasing and dry wit. Native OpenAI **web search** handles searches and current information; clickable sources appear beside the answer rather than being read aloud.
+Voice uses OpenAI transcription, the selected harness chat model and local speech synthesis. The dashboard does not run its own language model.
 
 After Jarvis replies, speak again within **15 seconds** without another “Jarvis”. **Follow-up listening** offers Off, 15 or 30 seconds; turn Jarvis off before changing it. Silence or “thank you” returns to wake-word listening.
 
@@ -311,7 +311,7 @@ After Jarvis replies, speak again within **15 seconds** without another “Jarvi
 
 **Alerts on / Alerts off** controls local spoken hardware warnings while Jarvis is running. CPU or memory at **90%**, or GPU temperature at **70°C**, must appear in three fresh readings. Warnings wait until Jarvis is listening for its wake word, then speak through the dedicated speaker using Piper without an OpenAI request. All warnings share a **one-hour cooldown** stored on this laptop across worker/server restarts; if readings remain high, another warning may sound after that hour. Switching alerts off cancels pending warning audio without turning Jarvis off. No alerts run while Jarvis is off or Windows is locked.
 
-**Your conversations** saves the latest 500 text exchanges, action results and sources privately on this laptop across restarts. The latest six conversation exchanges (excluding automatic hardware warnings) accompany each OpenAI turn so follow-up answers retain context. Audio is not saved. Scroll the history or choose **Earlier conversations**; the localhost owner can choose **Clear history**, which also turns Jarvis off.
+The workspace keeps chat and voice requests according to its own retention settings. Clearing the local voice log does not delete shared harness messages.
 
 Closing the webpage keeps Jarvis running. **Turn off Jarvis** releases the microphone and models. Listening pauses while Windows is locked and while processing/speaking. A server restart starts configured Jarvis on by default; use `JARVIS=0` with Make or the script opt-out to start it off. Any approved browser can toggle it; only an approved direct-localhost owner can save or remove the key. OpenAI API billing is separate from ChatGPT subscriptions.
 

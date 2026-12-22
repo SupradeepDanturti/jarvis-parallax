@@ -12,7 +12,7 @@ from backend.agent.memory import MemoryStore, explicit_fact
 from backend.agent.personal_tools import execute_personal
 from backend.agent.service import AssistantService
 from backend.agent.sheets import SheetRegistration, values
-from backend.agent.voice_actions import respond, voice_tools
+from backend.agent.voice_actions import voice_tools
 from backend.main import create_app
 from backend.voice_history import VoiceHistory
 
@@ -245,40 +245,6 @@ def test_private_memory_routes_mutations_stop_voice_and_hide_personal_history(tm
         assert owner.get('/api/assistant/memory').json()['lastContext'] is None
 
 
-@pytest.mark.usefixtures('jarvis_sdk_transport')
-def test_explicit_remember_saves_without_model_and_model_receives_personal_data(personal):
-    client = Mock()
-    dispatch = Mock(side_effect=lambda name, args: tool(personal, name, args, heard='Remember that I like jazz'))
-    context = personal.voice_context('music')['personal']
-    assert respond(client, 'Remember that I like jazz', voice_tools(Mock()), dispatch, personal_context=context) == 'Remembered, sir.'
-    client.responses.create.assert_not_called()
-    client.responses.create.return_value = SimpleNamespace(output_text='Jazz, sir.', output=[SimpleNamespace(type='message', content=[])])
-    context = personal.voice_context('music')['personal']
-    assert respond(client, 'What music do I like?', voice_tools(Mock()), dispatch, personal_context=context) == 'Jazz, sir.'
-    request = client.responses.create.call_args.kwargs
-    assert 'I like jazz' in json.dumps(request['input'])
-    assert 'access-fixture' not in json.dumps(request, default=str)
-
-
-@pytest.mark.usefixtures('jarvis_sdk_transport')
-def test_agent_discovers_registered_ranges_then_reads_and_prepares_once(personal):
-    identity = register(personal)
-    client = Mock()
-    def call(name, args, key):
-        return SimpleNamespace(type='function_call', name=name, arguments=json.dumps(args), call_id=key)
-    def output(*items, text=''):
-        return SimpleNamespace(output=list(items), output_text=text)
-    client.responses.create.side_effect = [output(call('read_sheet', {'id': identity}, 'undiscovered'), call('list_sheets', {}, 'list')),
-        output(call('read_sheet', {'id': identity}, 'read')),
-        output(call('propose_sheet_update', {'id': identity, 'values': [['next']]}, 'preview')),
-        output(text='Change prepared, sir. Review it in Sheets.')]
-    dispatch = Mock(side_effect=lambda name, args: tool(personal, name, args))
-    assert 'prepared' in respond(client, 'Read my tracker and change the first cell to next.', voice_tools(Mock()), dispatch)
-    assert [call.args[0] for call in dispatch.call_args_list] == ['list_sheets', 'read_sheet', 'propose_sheet_update']
-    assert personal.google.sheet_values.call_count == 1
-    assert len(personal.sheets.proposals) == 1
-
-
 def test_voice_monitor_delivers_private_tools_without_holding_voice_lock(personal):
     from backend.voice import VoiceService
     voice = VoiceService(None, Mock(), Mock())
@@ -418,71 +384,6 @@ def test_discovery_requires_opt_in_scope_and_live_authorization(personal):
     with pytest.raises(GoogleError, match='stopped'):
         personal.search_sheets('Planner', allowed=lambda: False)
     personal.google.search_sheets.assert_not_called()
-
-
-@pytest.mark.usefixtures('jarvis_sdk_transport')
-def test_agent_searches_tabs_reads_and_prepares_in_one_bounded_turn(personal):
-    personal.sheets.set_discovery(personal.account_id(), True)
-    personal.google.search_sheets.return_value = {'files': [{'id': 'fixture_sheet_789', 'name': 'Planner',
-        'mimeType': 'application/vnd.google-apps.spreadsheet', 'capabilities': {'canEdit': True}}]}
-    personal.google.sheet_metadata.return_value = {'sheets': [{'properties': {'title': 'Sheet1', 'sheetType': 'GRID', 'gridProperties': {'rowCount': 1000, 'columnCount': 20}}}]}
-    client = Mock()
-    found = {}
-    def output(name=None, arguments=None):
-        return SimpleNamespace(output=[SimpleNamespace(type='function_call', name=name, arguments=json.dumps(arguments), call_id=name)] if name else [], output_text='' if name else 'Change prepared, sir.')
-    def responses(**kwargs):
-        turn = client.responses.create.call_count
-        if turn == 1:
-            return output('search_sheets', {'query': 'Planner', 'pageToken': None})
-        if turn == 2:
-            return output('list_sheet_tabs', {'id': found['id'], 'offset': 0})
-        if turn == 3:
-            return output('read_sheet', {'id': found['id'], 'range': "'Sheet1'!A1:B2"})
-        if turn == 4:
-            return output('propose_sheet_update', {'id': found['id'], 'range': "'Sheet1'!A1:B2", 'values': [['next']]})
-        return output()
-    client.responses.create.side_effect = responses
-    def dispatch(name, args):
-        result = tool(personal, name, args)
-        if name == 'search_sheets':
-            found['id'] = result['sheets'][0]['id']
-        return result
-    assert 'prepared' in respond(client, 'Find Planner and update its first cell.', voice_tools(Mock()), dispatch,
-        personal_context=personal.voice_context('Planner')['personal'])
-    assert client.responses.create.call_count == 5
-    assert len(personal.sheets.proposals) == 1 and personal.google.sheet_values.call_count == 1
-
-
-@pytest.mark.usefixtures('jarvis_sdk_transport')
-def test_agent_corrects_oversized_stock_read_before_using_provider_slot(personal):
-    personal.sheets.set_discovery(personal.account_id(), True)
-    personal.google.search_sheets.return_value = {'files': [{'id': 'fixture_sheet_789', 'name': 'Planner',
-        'mimeType': 'application/vnd.google-apps.spreadsheet', 'capabilities': {'canEdit': True}}]}
-    personal.google.sheet_metadata.return_value = {'sheets': [{'properties': {'title': 'Stocks_', 'sheetType': 'GRID',
-        'gridProperties': {'rowCount': 1000, 'columnCount': 30}}}]}
-    client, found, dispatches = Mock(), {}, []
-    def responses(**kwargs):
-        step = client.responses.create.call_count
-        name, args = ('search_sheets', {'query': 'Planner', 'pageToken': None}) if step == 1 else (
-            ('list_sheet_tabs', {'id': found['id'], 'offset': 0}) if step == 2 else (
-            ('read_sheet', {'id': found['id'], 'range': "'Stocks_'!A1:Z100"}) if step == 3 else
-            ('read_sheet', {'id': found['id'], 'range': "'Stocks_'!A1:J50"})))
-        if step == 5:
-            return SimpleNamespace(output=[], output_text='This is a partial portfolio snapshot.')
-        return SimpleNamespace(output=[SimpleNamespace(type='function_call', name=name, arguments=json.dumps(args),
-                                                       call_id=str(step))], output_text='')
-    def dispatch(name, args):
-        dispatches.append((name, args))
-        result = tool(personal, name, args)
-        if name == 'search_sheets':
-            found['id'] = result['sheets'][0]['id']
-        return result
-    client.responses.create.side_effect = responses
-    assert 'partial' in respond(client, 'How is my portfolio doing?', voice_tools(Mock()), dispatch,
-                                personal_context=personal.voice_context('portfolio')['personal'])
-    assert [name for name, _ in dispatches] == ['search_sheets', 'list_sheet_tabs', 'read_sheet']
-    assert dispatches[-1][1]['range'] == "'Stocks_'!A1:J50"
-    assert personal.google.sheet_values.call_count == 1
 
 
 def test_personal_tool_errors_distinguish_bounds_permissions_and_redact_unknown_values():

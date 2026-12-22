@@ -6,9 +6,8 @@ from fastapi.testclient import TestClient
 
 from backend.main import create_app
 from backend.voice import MODEL_FILES, VoiceService
-from backend.agent.voice_actions import execute_tool, respond, voice_tools
+from backend.agent.voice_actions import execute_tool, voice_tools
 
-pytestmark = pytest.mark.usefixtures('jarvis_sdk_transport')
 
 ORIGIN = {'origin': 'https://testserver'}
 
@@ -125,28 +124,6 @@ def discovered_result(name, args):
     if name == 'list_apps':
         return {'ok': True, 'apps': [{'id': 'youtube', 'name': 'YouTube'}]}
     return {'ok': True, 'message': 'Opening YouTube'}
-
-
-def test_cloud_reply_failure_never_repeats_completed_action():
-    client, dispatch = Mock(), Mock(side_effect=discovered_result)
-    client.responses.create.side_effect = [discovery_response(), tool_response(), RuntimeError('network failed')]
-    assert respond(client, 'open youtube', voice_tools(registry()), dispatch) == 'Opening YouTube'
-    assert [item.args for item in dispatch.call_args_list] == [('list_apps', {}), ('launch_app', {'id': 'youtube'})]
-    assert all(call.kwargs['store'] is False for call in client.responses.create.call_args_list)
-    assert all(call.kwargs['model'] == 'gpt-6-luna' for call in client.responses.create.call_args_list)
-
-
-def test_stop_during_cloud_request_blocks_action_and_duplicate_calls_are_deduplicated():
-    client, dispatch = Mock(), Mock()
-    response = tool_response()
-    client.responses.create.return_value = response
-    assert respond(client, 'open youtube', [], dispatch, allowed=lambda: False) == ''
-    dispatch.assert_not_called()
-    response.output *= 2
-    client.responses.create.side_effect = [discovery_response(), response, RuntimeError('follow-up failed')]
-    dispatch.side_effect = discovered_result
-    assert respond(client, 'open youtube', voice_tools(registry()), dispatch) == 'Opening YouTube'
-    assert dispatch.call_count == 2
 
 
 def test_microphone_resolution_excludes_stereo_mix_and_prefers_array():

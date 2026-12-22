@@ -1,3 +1,7 @@
+# Harness integration
+
+Run the Windows suite with both requirements files installed. The dashboard tests cover device revocation, origin checks, lock, tool discovery, duplicate calls and limits. Run scripts/chat-smoke.cjs with a configured HTTPS dashboard and a fresh QA profile. The integration was also checked in headless Brave with an in-process test dashboard and the live workspace on port 8788 at 1280 × 800 and 390 × 844. A ChatGPT Luna test read real CPU and memory readings. Physical launch, volume, microphone, speaker and tablet hardware were not exercised. Older chat validation below describes the previous implementation.
+
 # Foundation validation — 2026-10-03
 
 ## Artifacts, local Markdown memory and portfolio read feedback · 2026-10-05
