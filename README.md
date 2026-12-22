@@ -1,8 +1,42 @@
 # Jarvis Parallax
 
-Jarvis Parallax: a local touchscreen dashboard with PC telemetry, app and media controls, and an optional unified voice and chat assistant for any tablet and Windows PC or laptop.
+Turn a tablet into a control panel for your Windows PC. Watch CPU, memory and GPU readings, open games, adjust playback or ask Jarvis to check your PC. The dashboard runs on Windows and opens in a browser on your tablet.
 
-Run it on your Windows desktop or laptop and open it from a tablet browser over your private network. The PC hosts the dashboard; the tablet shows readings and sends approved controls. The project is public at [SupradeepDanturti/jarvis-parallax](https://github.com/SupradeepDanturti/jarvis-parallax).
+**Chat with Jarvis** embeds [Personal Agent Harness](https://github.com/SupradeepDanturti/personal-agent-harness). Use the same conversations, model picker, research workflows, approvals and editable reports on your PC and approved tablets. Typed chat supports ChatGPT or OpenCode sign-in. Optional voice transcription currently requires an OpenAI API key.
+
+## Quick start on Windows
+
+Install Git, 64-bit Python 3.14, native GNU Make and Docker with Linux containers and Compose 2.24.4 or newer. For Make, run `winget install -e --id ezwinports.make` and reopen PowerShell. Start Docker and clone the repositories side by side.
+
+```powershell
+git clone https://github.com/SupradeepDanturti/personal-agent-harness.git
+git clone https://github.com/SupradeepDanturti/jarvis-parallax.git
+cd personal-agent-harness
+make setup
+```
+
+Open [the harness](http://127.0.0.1:8788), enter `HARNESS_TOKEN` from its local `.docker.env` file and choose **Connect models**. If you already run the harness on port 8788, skip its setup and use your existing workspace.
+
+**Only approve trusted devices.** Each approved browser can access your shared workspace, including personal chats, files and connected services. The following setup links the workspace, prepares HTTPS and trusts the dashboard's local certificate authority for your Windows account. Start with typed chat to skip audio downloads.
+
+```powershell
+cd ../jarvis-parallax
+make setup JARVIS=0
+make run JARVIS=0
+```
+
+Open [Jarvis on the PC](https://localhost:18761), enter the setup code printed in the terminal, then choose **More → Chat with Jarvis**. For tablet access, follow the [certificate and pairing instructions](SECURITY.md). Try asking “How much RAM am I using?” or “Show the games screen.”
+
+| Goal | Command in Jarvis |
+| --- | --- |
+| Include voice dependencies and local models in first setup | `make setup` |
+| Install the dashboard without linking the assistant | `make setup JARVIS=0 ASSISTANT=0` |
+| Use a different harness checkout or refresh its token | `make connect HARNESS_ENV="D:\projects\personal-agent-harness\.docker.env"` |
+| Run only on this PC | `make run-local JARVIS=0` |
+| Add voice later | `make install-voice`, then restart with `make run` |
+| See background startup, testing and update options | `make help` or [full setup guide](SETUP.md) |
+
+For dashboard-only use, skip Docker and the harness checkout. Run `make run JARVIS=0 ASSISTANT=0` after setup. The chat integration uses a Python client pinned in `requirements.txt`. The harness server runs separately.
 
 ## Screenshots
 
@@ -117,7 +151,7 @@ Actual frontend captures with sample telemetry, games, conversation, memory and 
 
 **Current build:** twenty responsive pages with Jarvis branding, a clock, Rest mode and an alarm, local ambient video/animations, an automatically detected game library, real CPU/RAM/storage/network/battery readings, NVIDIA sensors when available, graphs, HTTPS with remembered approved browsers, app launching, Windows media keys, and an optional owner-only Google Calendar briefing with editable preferences. No cloud assets or frontend build step.
 
-**Personal assistant:** on the PC at **https://localhost:18761**, open **More → Personalization → Connections** for Google Cloud/Desktop-client setup, then enable account access and connect Google. **More → Personalization** sets the agenda address/style/timezone; **More → Personalization → Today → Brief me for today** checks your primary calendar. Account access and configured microphone listening start on independently by default; both have their own stop controls. **More → Personalization → Sheets** finds spreadsheets by name, explores all tabs and reviews cell updates. Enable the Google Drive API and reconnect for discovery; turn on **Let Jarvis find and use my spreadsheets**, or grant an individual whole file/range. **More → Personalization → Memory** lets you add/edit/forget/export facts and inspect selected context. Enable **Use personal context with Jarvis** there for voice Calendar/Sheets/memory tools, then enable listening in Jarvis. Personal changes stop listening to clear stale context. Calendar writes, Gmail, Health and background tasks remain later milestones. See [tools and memory](spec/ASSISTANT_TOOLS_MEMORY.md). See [assistant setup and boundaries](spec/ASSISTANT_FOUNDATION.md).
+**Dashboard personalization** lets the owner configure a Google Calendar briefing, manage local preferences and review Sheets edits. Configure the shared assistant separately in the embedded workspace. See [setup and access](spec/CHAT_SPEC.md).
 
 Read [the dashboard specification](spec/SPEC.md) for the complete target, implementation decisions, security model, and roadmap. All specifications and design plans are indexed in [spec/](spec/README.md).
 
@@ -156,12 +190,13 @@ Approved browsers automatically report their current display size, visible area,
 
 ## Quick commands with Make (Windows)
 
-Install native GNU Make if needed: `winget install --id GnuWin32.Make --exact --source winget`. Add its `bin` folder to PATH if `make --version` is not found; a typical location is `C:\Program Files (x86)\GnuWin32\bin`. Run these from the project folder in PowerShell:
+See the [quick start](#quick-start-on-windows) for installation. To run the individual stages from PowerShell in the Jarvis folder, use the following commands.
 
 ```powershell
-make install       # Dashboard + Jarvis dependencies and verified local models
-make https         # One-time certificate setup; accept Windows CA trust
-make run           # HTTPS for the PC and tablet; Ctrl+C stops it
+make install
+make connect
+make https
+make run
 ```
 
 Jarvis listening and personal-assistant account access default to **on** at startup. Jarvis needs its saved API key, installed models and working PC audio; incomplete setup leaves it off with an explanation while the dashboard starts. Account access uses only an existing Google connection; it does not connect an account, fetch data or grant personal-context consent automatically. Windows lock still blocks listening/actions and personal operations.
@@ -177,9 +212,10 @@ For silent sign-in startup, use `make startup` then `make start`. Startup saves 
 For a new installation, use the ordered [installation guide](SETUP.md). The short commands below are for a temporary terminal run; the background task described later also publishes connection files and serves tablet certificate setup.
 
 ```powershell
-cd D:\TabletDashboard
+cd D:\projects\jarvis-parallax
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m backend.agent.dashboard ..\personal-agent-harness\.docker.env
 .\scripts\setup-https.ps1
 .\scripts\start.ps1 -Lan
 ```
@@ -299,7 +335,7 @@ Say “Jarvis, open YouTube,” “open Discord,” “turn the volume down,” 
 
 Ask Jarvis to open a specific HTTP or HTTPS address in Brave. The address must appear in the request. Website content cannot authorize another launch.
 
-Say **“Jarvis, introduce yourself”** or **“play your introduction”** to hear the saved introduction through your selected Jarvis speaker. Its wording lives in **`backend/agent/jarvis_intro.txt`**, read on each request and limited to five hundred characters so it plays in full. The exact commands use the recognized transcript directly; no conversation-model request is needed, though speech transcription still uses OpenAI. Other introduction requests can use the registered `play_intro` tool and always speak the saved wording. It never plays automatically at startup. The system prompt now includes contextual persona examples for clear confirmations, occasional dry wit and factual capabilities.
+Say **“Jarvis, introduce yourself”** or **“play your introduction”** to hear the saved introduction through your selected Jarvis speaker. Its wording lives in **`backend/agent/jarvis_intro.txt`**, read on each request and limited to five hundred characters so it plays in full. The exact commands use the recognized transcript directly; no conversation-model request is needed, though speech transcription still uses OpenAI. Other introduction requests can use the registered `play_intro` tool and always speak the saved wording. It never plays automatically at startup.
 
 The shared harness handles conversations. Jarvis checks the current Windows session, device approval and action limits before executing local controls. Discover app and scene IDs before selecting them.
 

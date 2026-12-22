@@ -7,7 +7,7 @@ Use Python 3.14, Git and the normal Jarvis HTTPS setup. From the Jarvis checkout
 .venv\Scripts\python.exe -m backend.agent.dashboard D:\projects\personal-agent-harness\.docker.env
 ```
 
-Start the [matching harness server](https://github.com/SupradeepDanturti/personal-agent-harness/pull/117) on 127.0.0.1 port 8788 before the second command. Substitute the actual path of the environment file on this PC. The command checks the connection and saves only a Windows-encrypted token in private state. Repeat it after token rotation. Restart Jarvis with its usual restart script after installing the backend.
+Start the [matching harness server](https://github.com/SupradeepDanturti/personal-agent-harness#quick-start-with-make) on 127.0.0.1 port 8788 before the second command. Substitute the actual path of the environment file on this PC. The command checks the connection and saves only a Windows-encrypted token in private state. Repeat it after token rotation. Restart Jarvis with its usual restart script after installing the backend.
 
 Open More → Chat with Jarvis. The embedded workspace includes the model picker, queue, workflows, approvals, memory and artifacts. Every approved device has the same workspace access, including connected services. Only approve trusted devices. Revocation blocks subsequent requests. The PC must remain unlocked and Personal assistant enabled. Manual browser takeover remains local to the harness.
 

@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('help', 'install', 'install-dev', 'install-voice', 'https', 'run', 'run-local', 'startup', 'start', 'stop', 'restart', 'remove-startup', 'test', 'check')][string]$Target,
+    [Parameter(Mandatory)][ValidateSet('help', 'install', 'install-dev', 'install-voice', 'connect', 'https', 'run', 'run-local', 'startup', 'start', 'stop', 'restart', 'remove-startup', 'test', 'check')][string]$Target,
     [string]$Python = 'python',
     [ValidateRange(1024, 65535)][int]$Port = 18761,
     [ValidateSet(0, 1)][int]$Jarvis = 1,
@@ -47,9 +47,12 @@ $options = @{ NoJarvis = ($Jarvis -eq 0); NoAssistant = ($Assistant -eq 0) }
 switch ($Target) {
     'help' {
         @'
-make install          Create/reuse .venv; install dashboard + Jarvis and models
-make install JARVIS=0 Install dashboard only
-make install-dev      Install dashboard and test dependencies
+make setup            Install, link the harness and trust the local HTTPS certificate
+make setup JARVIS=0   Set up typed chat without voice dependencies or audio models
+make install          Install the dashboard, harness client and optional voice stack
+make install JARVIS=0 Install dashboard and harness client only
+make connect          Link the running harness on port 8788 using HARNESS_ENV
+make install-dev      Install all test dependencies without downloading voice models
 make install-voice    Install optional Jarvis dependencies and verified models
 make https            Prepare HTTPS and Windows CA trust (one-time setup)
 make run              Run HTTPS in this terminal for PC + tablet; Ctrl+C stops
@@ -62,6 +65,8 @@ make test             Run the backend test suite (install-dev first)
 make check            Check all frontend/script JavaScript (requires Node.js)
 
 Defaults: PORT=18761 JARVIS=1 ASSISTANT=1 PYTHON=python
+Default HARNESS_ENV is ../personal-agent-harness/.docker.env
+Use ASSISTANT=0 with setup to skip linking a shared workspace.
 Example: make run JARVIS=0 ASSISTANT=0 PORT=18762
 Background options are saved by make startup; start/restart use that task.
 No target deletes private state, approvals, certificates or saved connections.
@@ -74,7 +79,17 @@ No target deletes private state, approvals, certificates or saved connections.
             Invoke-Python -Arguments @('scripts/install-voice.py')
         }
     }
-    'install-dev' { Install-Dependencies 'requirements-dev.txt' }
+    'connect' {
+        Require-Python
+        if (-not $env:HARNESS_ENV -or -not (Test-Path -LiteralPath $env:HARNESS_ENV -PathType Leaf)) {
+            throw 'Run make setup in personal-agent-harness first, then make connect HARNESS_ENV="C:\path\to\.docker.env".'
+        }
+        Invoke-Python -Arguments @('-m', 'backend.agent.dashboard', $env:HARNESS_ENV)
+    }
+    'install-dev' {
+        Install-Dependencies 'requirements-dev.txt'
+        Install-Dependencies 'requirements-voice.txt'
+    }
     'install-voice' {
         Require-Python
         Install-Dependencies 'requirements-voice.txt'
@@ -96,7 +111,12 @@ No target deletes private state, approvals, certificates or saved connections.
     'stop' { Get-StartupTask | Stop-ScheduledTask }
     'restart' { Require-Https; & "$PSScriptRoot\restart-server.ps1" }
     'remove-startup' { & "$PSScriptRoot\remove-startup.ps1" }
-    'test' { Require-Python; Invoke-Python -Arguments @('-m', 'pytest', '-q') }
+    'test' {
+        Require-Python
+        New-Item -ItemType Directory -Path '.state' -Force | Out-Null
+        $testPath = Join-Path '.state' ('pytest-' + [guid]::NewGuid().ToString('N'))
+        Invoke-Python -Arguments @('-m', 'pytest', '-q', '--basetemp', $testPath)
+    }
     'check' {
         Get-ChildItem frontend/*.js, scripts/*.cjs | ForEach-Object {
             & node --check $_.FullName

@@ -4,32 +4,27 @@ Any supported Windows PC or laptop can run Jarvis Parallax in the background. Th
 
 ## Talk or type to Jarvis
 
-After configuring the OpenAI key and installing Jarvis dependencies, open **More → Chat with Jarvis** on the PC or an approved tablet. Personal assistant starts enabled by default. Typed requests work with microphone listening off and without downloaded audio models. Enter sends; Shift+Enter inserts a line; Stop cancels pending work but cannot undo completed controls.
+Follow the [Windows quick start](README.md#quick-start-on-windows) to run the shared personal harness on port 8788 and link Jarvis. On an approved device, open **More → Chat with Jarvis** while the PC is unlocked. Use **Connect models** in the workspace to sign in with ChatGPT or OpenCode. Typed chat works without a microphone, audio models or a separate OpenAI API key. For optional voice transcription, see the voice setup below.
 
-Chat and voice share one conversation, including follow-ups, sources and saved memories. For personal Calendar/Sheets tools, enable **Use personal context with Jarvis** in **More → Personalization → Memory**; Google setup and Sheets edit approval stay with the PC owner. Approved browsers can see the shared conversation, including personal spoken requests, while Windows is unlocked. A spoken request interrupts pending chat. The owner's **Clear conversation** button deletes both voice and typed exchanges and stops listening; saved facts remain in Memory. See [the chat specification](spec/CHAT_SPEC.md).
-
-Local memory starts **on**. Tell Jarvis a lasting fact or preference, such as “I am vegetarian” or “Remember that I prefer morning meetings.” The agent saves and recalls topic files in **`.state/private/voice/memory/`** across voice/chat and server restarts. On the PC, **More → Personalization → Memory → Local memory files** lets you inspect, edit, download, delete or disable them. Relevant file text goes to OpenAI when enabled; this switch is separate from account-context consent. Existing reviewed facts migrate to `reviewed-facts.md`; manage their approval/content in the collapsed reviewed-facts editor. Clearing conversation does not delete saved files, and deleting a file does not remove earlier exchanges.
-
-Ask **“Create an interactive HTML page for my plan”**, **“Make a PDF summary”**, or **“Open the report you created.”** Open/download links appear in chat; **More → Artifacts** previews saved files on either approved device. HTML supports its own inline JavaScript/CSS inside an isolated preview. Separate JavaScript/CSS and other text formats are source downloads. PDFs use locally installed ReportLab and locally served PDF.js. Update optional dependencies with `make install-voice` (or the voice requirements file), then restart for backend/dependency changes and reload browsers. See [artifacts and local memory](spec/ARTIFACTS_MEMORY_SPEC.md).
-
-For spreadsheet questions such as **“How is my portfolio doing?”**, Jarvis must find the correct file/tab and read actual cells before assessing it. If several files have the same name, choose one. Reads use bounded chunks; a range error is corrected without changing permissions. Only a specific denied-access or missing-consent message calls for changing Connections/Memory settings.
+All approved devices share the connected workspace, including files and accounts. The workspace manages chat history, memory, approvals, research and artifact previews. Earlier Jarvis files remain in **More → Saved Jarvis files**. Local Personalization settings and Google grants are separate from harness connections.
 
 **Already installed?** Go to [Everyday use](#everyday-use) or [Update an existing installation](#update-an-existing-installation). Normal updates do not require a new certificate or fresh approval of the same browser.
 
 ## Short setup with Make
 
-Install Git, 64-bit Python and native GNU Make. For Make, run `winget install --id GnuWin32.Make --exact --source winget`. If `make --version` is not found, add the installed `bin` folder to PATH (typically `C:\Program Files (x86)\GnuWin32\bin`) and reopen PowerShell. Use native Windows Make, not a WSL Python environment.
+Use Git, Python 3.14 and native Windows GNU Make. Install Make with `winget install -e --id ezwinports.make`, reopen PowerShell and check `make --version`. For shared chat, run `make setup` in the sibling personal-agent-harness repository first. Docker must be running for the harness.
 
-From this project's folder:
+From the Jarvis folder, the following commands install voice dependencies and models, link the running harness, trust the dashboard CA for the current Windows user, and register and start the background task.
 
 ```powershell
-make install
-make https
+make setup
 make startup
 make start
 ```
 
-This installs the dashboard and Jarvis's dependencies/checksum-verified models, prepares trusted HTTPS, and registers/starts the silent sign-in task. Complete the browser approval, tablet certificate and API-key/Google connection steps below. For a temporary terminal run, use `make run` after `make https` and stop with Ctrl+C. `make run-local` limits it to the PC. Stop a temporary server before starting the background task on the same port.
+Use `make setup JARVIS=0` and `make startup JARVIS=0` for typed chat only. If the harness lives elsewhere, pass `HARNESS_ENV="D:\projects\personal-agent-harness\.docker.env"` to setup. To link an existing installation, run `make connect`. If the repos are already linked, keep the existing environment file and the original Docker project so you retain your accounts and conversations.
+
+For a temporary terminal session, use `make run` or `make run-local` after setup. Stop the temporary server before starting the background task on the same port. For the dashboard without a harness, use `make setup JARVIS=0 ASSISTANT=0` and `make run JARVIS=0 ASSISTANT=0`.
 
 Both Jarvis listening and personal account access default to **on**. Jarvis starts only when its saved API key and local components are ready; otherwise the dashboard still starts and Jarvis explains the missing setup. Account access does not create Google grants, fetch an agenda, start a schedule or enable personal-context consent. Connect Google and choose your Memory consent separately. Windows lock and owner-only management remain enforced.
 
@@ -188,9 +183,9 @@ Audio selection is also in **More → System & controls**. Turn Jarvis off befor
 
 For the saved Jarvis introduction, say **“Jarvis, introduce yourself”** or **“Jarvis, play your introduction.”** Pause briefly after the wake phrase as usual. The complete introduction plays through the selected Jarvis speaker and is saved in your private conversation history. Jarvis must already be enabled and Windows unlocked; turning it off or locking cancels playback. There is no startup announcement. The exact recognized commands bypass the conversation model; microphone transcription still needs the saved API key and internet.
 
-To change the script, edit **`backend/jarvis_intro.txt`** on the laptop. Keep it to **five hundred characters** of plain spoken text; longer, empty or invalid scripts fail instead of being cut off. Changes affect the next request without restarting the worker. The tool accepts no caller text, files, URLs or voice choices. Persona/context examples live separately in **`backend/jarvis_prompt.txt`**; they guide concise ordinary replies and do not invent system checks, imported preferences, alarms, readings or continuous availability.
+Edit the saved introduction in `backend/agent/jarvis_intro.txt`. Use up to 500 characters of plain spoken text. The next request reads your changes.
 
-To open another website in Brave, say **“Jarvis, open Wikipedia,” “open NASA's website,”** or provide its web address. The agent supplies a complete HTTP or HTTPS URL for the site you requested; no saved app/website shortcut is required. If the official address is uncertain, it uses native search first; if the site name is ambiguous, it asks which one. It opens one new tab per request, sharing the PC-control limit with app launches/media. It does not click website controls, change accounts, install downloads or confirm page loading. File/script/browser/OS schemes and URLs with embedded credentials are refused. Brave must be installed; another browser is not selected automatically.
+For a website, ask to open a complete HTTP or HTTPS address in Brave. Jarvis checks that the address was included in the request.
 
 Try **“Jarvis, open YouTube,” “open Steam,” “how much memory am I using?”**, or **“search NASA for a recent mission update.”** After a reply, speak again within **15 seconds** without repeating the wake phrase. Follow-up listening offers Off, 15, or 30 seconds. Silence or a closing phrase such as “thank you” returns it to wake listening.
 
@@ -202,11 +197,11 @@ To choose an Ambient scene by voice, say **“Change the screen to Ambient mode,
 
 Ambient buttons, background choices and voice options share **`config/ambient-scenes.json`**. To add a local scene, register a unique ID with `name`, `description`, `file` (local filename stem), `type` (`video/webm` or `video/mp4`) and `credit`, and place its matching movie and `.jpg` poster in `frontend/assets/`. The catalog accepts at most 32 valid local entries; unavailable files and invalid entries are excluded. Reload displays after changing the catalog to load their updated choices; an enabled Jarvis reads fresh options on its next turn without changing its prompt or voice code. No URL, path or command can be supplied by the voice model.
 
-To customise Jarvis's wording, edit the local **`backend/jarvis_prompt.txt`**. It uses tagged role/style/actions/apps/screens/search/security/examples sections and substitutes **`{now}`** with the current local time. The file is loaded each conversation turn, so later wording edits need no worker restart. Tools and authorization remain defined and checked separately in code. Jarvis uses the **OpenAI Agents SDK** over Responses, with parallel tool calling enabled and tracing disabled. You can ask **“Open Steam, show games and read my CPU”** in one request. One physical PC control, one screen request and one hardware read may share a turn; app and Ambient discovery have independent read slots. Physical controls run one at a time and duplicate calls never repeat an action. App discovery sends available IDs/names to OpenAI for matching, without executable paths or launch arguments. Install/update `requirements-voice.txt` before the backend restart for this SDK migration.
+The harness routes requests to the model selected in chat. Jarvis validates the local tools and permits one physical action and one screen change per turn.
 
 Say **Jarvis**, pause briefly, then give the command. The dedicated local model also accepts **Hey Jarvis**. Rapid name-plus-command speech can be missed; your room, microphone and pronunciation still affect recognition.
 
-Successful action replies lead with a short result in Jarvis's calm, understated style: **“YouTube opened in Brave, sir,” “Steam opened,” “Clock selected,”** or **“Event horizon selected.”** They follow the tool result, so speech no longer announces “opening” or “requested” after dispatch. These confirmations acknowledge the launch or selected destination; they do not verify page loading, continued app operation or what every tablet is showing. Failures, unavailable controls and Rest restrictions remain explicit. No reference audio files are needed, and the installed synthetic voice is unchanged. Reply-generation failure uses the same completed-action messages without repeating any action. Installing these backend message changes requires the normal server restart; later prompt-only edits do not.
+An action confirmation acknowledges a launch or screen selection. It cannot verify what every tablet shows.
 
 This app uses `gpt-transcribe` for recognition and `gpt-6-luna` for interpretation/replies. Wake detection and Piper speech run locally. Command audio and conversation context go to OpenAI; web search returns clickable sources. Audio is not saved. The latest **500 text exchanges** persist privately; the latest six conversation exchanges provide context. Only the localhost owner can **Clear history**, which also stops Jarvis.
 
