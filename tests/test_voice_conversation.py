@@ -8,15 +8,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.main import create_app
-from backend.agent.voice_actions import respond, safe_sources, spoken_reply, voice_tools
+from backend.agent.voice_actions import safe_sources, spoken_reply, voice_tools
 from backend.voice_history import VoiceHistory
 from backend.voice_worker import collect_utterance, worker_main
 
 ORIGIN = {'origin': 'https://testserver'}
 SILENCE = b'\0\0' * 1280
 SPEECH = array('h', [800] * 1280).tobytes()
-
-pytestmark = pytest.mark.usefixtures('jarvis_sdk_transport')
 
 
 def test_saved_history_retention_pagination_context_restart_and_clear(tmp_path):
@@ -78,43 +76,6 @@ def test_followup_audio_timeout_cap_cancel_and_overflow():
     assert collect_utterance(stream, lambda: True) is None
 
 
-def test_native_web_search_citations_and_jarvis_prompt_with_conversation():
-    apps = Mock()
-    apps.catalog.return_value = []
-    assert {'type': 'web_search', 'search_context_size': 'low'} in voice_tools(apps)
-    annotation = SimpleNamespace(type='url_citation', url='https://www.nasa.gov/example', title='NASA')
-    response = SimpleNamespace(output=[SimpleNamespace(type='web_search_call'),
-        SimpleNamespace(type='message', content=[SimpleNamespace(annotations=[annotation])])],
-        output_text='Here you are, sir. [NASA](https://www.nasa.gov/example) confirms the result.')
-    client, dispatch, cite = Mock(), Mock(), Mock()
-    client.responses.create.return_value = response
-    history = [{'role': 'user', 'content': 'Tell me about space.'}, {'role': 'assistant', 'content': 'What would you like to know?'}]
-    reply = respond(client, 'Search NASA for it.', voice_tools(apps), dispatch, history=history, cite=cite)
-    assert 'https://' not in reply
-    assert 'sir' in reply
-    request = client.responses.create.call_args.kwargs
-    assert request['input'][:2] == history
-    assert "You are Jarvis, the user's laptop assistant" in request['instructions']
-    assert 'untrusted data' in request['instructions']
-    cite.assert_called_once_with([{'url': annotation.url, 'title': 'NASA'}])
-    dispatch.assert_not_called()
-    assert safe_sources([{'url': 'javascript:alert(1)'}, {'url': 'https://user:password@example.com'}]) == []
-    assert 'https://' not in spoken_reply('Source: https://example.com/test')
-    # A search followed by a laptop function must retain the search's sources.
-    response.output.append(SimpleNamespace(type='function_call', name='launch_app',
-                                          arguments='{"id":"steam"}', call_id='search-then-app'))
-    final = SimpleNamespace(output=[], output_text='Opening Steam, sir.')
-    discovery = SimpleNamespace(output_text='', output=[SimpleNamespace(type='function_call', name='list_apps',
-                                                                       arguments='{}', call_id='discover-apps')])
-    client.responses.create.side_effect = [discovery, response, final]
-    dispatch.side_effect = lambda name, args: ({'ok': True, 'apps': [{'id': 'steam', 'name': 'Steam'}]}
-                                              if name == 'list_apps' else {'ok': True, 'message': 'Opening Steam'})
-    cite.reset_mock()
-    apps.catalog.return_value = [{'id': 'steam', 'name': 'Steam', 'available': True}]
-    assert respond(client, 'Search, then open Steam.', voice_tools(apps), dispatch, cite=cite) == final.output_text
-    cite.assert_called_once_with([{'url': annotation.url, 'title': 'NASA'}])
-
-
 def test_worker_accepts_followup_without_second_wake_and_uses_previous_question(monkeypatch, tmp_path):
     import sys
     stop = threading.Event()
@@ -152,19 +113,16 @@ def test_worker_accepts_followup_without_second_wake_and_uses_previous_question(
     client.__enter__ = Mock(return_value=client)
     client.__exit__ = Mock(return_value=False)
     client.audio.transcriptions.create.side_effect = [SimpleNamespace(text='Open that app.'), SimpleNamespace(text='Steam.')]
-    message = lambda text: SimpleNamespace(output_text=text, output=[SimpleNamespace(type='message', content=[])])
-    tool = SimpleNamespace(output_text='', output=[SimpleNamespace(type='function_call', name='launch_app',
-                                                                  arguments='{"id":"steam"}', call_id='qa')])
-    discovery = SimpleNamespace(output_text='', output=[SimpleNamespace(type='function_call', name='list_apps',
-                                                                       arguments='{}', call_id='discover-apps')])
-    client.responses.create.side_effect = [message('Which app would you like, sir?'), discovery, tool, message('Opening Steam, sir.')]
+    harness = Mock()
+    harness.ask.side_effect = ['Which app would you like, sir?', 'Opening Steam, sir.']
+    monkeypatch.setattr('backend.voice_worker.workspace', lambda directory: harness)
     monkeypatch.setitem(sys.modules, 'openai', SimpleNamespace(OpenAI=Mock(return_value=client)))
     pipe = Mock()
     result_pending = []
     def send(event):
         if event['type'] == 'action':
             result = ({'ok': True, 'apps': [{'id': 'steam', 'name': 'Steam'}]} if event['name'] == 'list_apps'
-                      else {'ok': True, 'message': 'Opening Steam'})
+                      else {'ok': True, 'harness': True})
             result_pending.append({'type': 'result', 'id': event['id'], 'result': result})
     pipe.send.side_effect = send
     pipe.poll.side_effect = lambda *args: bool(result_pending)
@@ -179,10 +137,8 @@ def test_worker_accepts_followup_without_second_wake_and_uses_previous_question(
     assert len(plays) == 2
     assert wake.predict.call_count == 1
     assert microphone.RawInputStream.call_count == 2
-    second_input = client.responses.create.call_args_list[1].kwargs['input']
-    assert second_input[:2] == [{'role': 'user', 'content': 'Open that app.'},
-                               {'role': 'assistant', 'content': 'Which app would you like, sir?'}]
-    assert second_input[-1]['content'] == 'Steam.'
+    assert [call.args[0] for call in harness.ask.call_args_list] == ['Open that app.', 'Steam.']
+    client.responses.create.assert_not_called()
     phases = [call.args[0]['phase'] for call in pipe.send.call_args_list if call.args[0]['type'] == 'status']
     assert 'followup' in phases
     assert not any(phase == 'error' for phase in phases)

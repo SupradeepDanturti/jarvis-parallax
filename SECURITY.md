@@ -1,3 +1,7 @@
+# Shared harness access
+
+Linking the PC grants every approved browser access to the same personal harness, including account connections, chat history, approvals, files and workflows. The PC authenticates each request, enforces HTTPS, verifies the origin of writes and stores the harness token under Windows DPAPI. Dashboard requests go only to loopback port 8788. The browser cannot access the private tool channel or manual browser takeover. Local controls recheck session validity and lock state. Revocation cannot undo completed actions or remove data already viewed. See [workspace setup](spec/CHAT_SPEC.md).
+
 # Approved device access
 
 The HTTPS dashboard serves telemetry and controls only to approved browsers. The login shell and health endpoint remain public; unauthenticated devices cannot read hardware data, launch apps, send media controls, or open the telemetry WebSocket. This is an application allowlist, not a claim that other computers cannot reach the network port.

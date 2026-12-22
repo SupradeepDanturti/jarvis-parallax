@@ -1,5 +1,4 @@
 """Small voice adapter for the same trusted actions as the touch interface."""
-from datetime import datetime
 from pathlib import Path
 import re
 from urllib.parse import urlsplit
@@ -7,12 +6,9 @@ from urllib.parse import urlsplit
 from ..controllers import MEDIA_KEYS, media_action, open_website
 from ..ambient import ambient_options, load_ambient_scenes
 from .personal_tools import personal_tools
-from .memory import explicit_fact
 from .artifacts import artifact_tools, ARTIFACT_NAMES
-from .memory_files import memory_file_tools, topic_for
+from .memory_files import memory_file_tools
 
-VOICE_MODEL = 'gpt-6-luna'
-PROMPT_PATH = Path(__file__).with_name('jarvis_prompt.txt')
 INTRO_PATH = Path(__file__).with_name('jarvis_intro.txt')
 
 # Display destinations only. These IDs never grant access to the controls on a page.
@@ -207,34 +203,3 @@ def execute_tool(name, arguments, registry, telemetry, navigate=None, artifacts=
         return {'ok': True, 'cpuPercent': data['cpu']['usage'], 'memoryPercent': data['memory']['percent'],
                 'gpu': data.get('gpu') and {key: data['gpu'].get(key) for key in ('name', 'usage', 'temperature')}}
     raise ValueError('This voice action is not allowed.')
-
-
-def respond(client, text, tools, dispatch, allowed=lambda: True, history=None, cite=lambda sources: None, personal_context=None, memory_files=False):
-    """Load the trusted local prompt; the optional SDK stays inside the voice worker."""
-    if intro_requested(text):
-        if not allowed():
-            return ''
-        result = dispatch('play_intro', {})
-        return str(result.get('message') or 'The introduction could not be played.') if allowed() else ''
-    if memory_files and explicit_fact(text):
-        fact = explicit_fact(text)
-        topic = topic_for(fact)
-        if not allowed():
-            return ''
-        prior = dispatch('read_memory', {'name': topic})
-        if not allowed() or not prior.get('ok'):
-            return 'Local memory is unavailable.' if allowed() else ''
-        content = prior.get('content') or '# ' + topic[:-3].replace('-', ' ').title()
-        entry = '\n- ' + fact
-        if entry not in content:
-            content += entry
-        result = dispatch('write_memory', {'name': topic, 'content': content, 'revision': prior.get('revision'), 'evidence': text})
-        return str(result.get('message') or 'Memory could not be saved.') if allowed() else ''
-    if personal_context and explicit_fact(text):
-        if not allowed():
-            return ''
-        result = dispatch('remember_fact', {'text': explicit_fact(text)})
-        return str(result.get('message') or 'Memory could not be saved.') if allowed() else ''
-    instructions = PROMPT_PATH.read_text(encoding='utf-8').replace('{now}', datetime.now().astimezone().isoformat())
-    from .voice_agent import run_turn
-    return run_turn(client, instructions, text, scene_voice_tools(tools), dispatch, allowed, history, cite, personal_context)
