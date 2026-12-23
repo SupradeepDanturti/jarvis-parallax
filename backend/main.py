@@ -23,8 +23,10 @@ from .alarm_audio import AlarmAudio
 from .alarms import RestAlarms
 from .display_power import DisplayPower
 from .games import GameLibrary
+from .licensing import LicenseStore, license_router
 from .media import MediaMonitor
 from .security import Pairing, require_origin, same_origin
+from .setup_wizard import setup_router
 from .telemetry import Telemetry
 from .voice import VoiceService, voice_router
 from .widgets import WidgetFeeds
@@ -135,7 +137,7 @@ class WidgetSearch(BaseModel):
 
 
 def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=None, alarm_path=None, apps_path=None,
-               start_jarvis=False, start_assistant=False):
+               start_jarvis=False, start_assistant=False, license_path=None):
     state_dir = ROOT / '.state/private'
     code = pairing_code or secrets.token_hex(4).upper()
     pairing = Pairing(code)
@@ -159,6 +161,7 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     alarm_audio = AlarmAudio(voice.directory, output=lambda: voice.output_id)
     rest = RestAlarms(DisplayPower(), alarm_audio, alarm_path or (None if pairing_code else state_dir / 'alarms.json'), before_ring=voice.stop)
     voice.rest = rest
+    licensing = LicenseStore(license_path if license_path is not None else (None if pairing_code else state_dir / 'license.json'))
 
     @asynccontextmanager
     async def lifespan(app):
@@ -223,6 +226,7 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     app.state.activity = activity
     app.state.rest = rest
     app.state.widgets = widgets
+    app.state.licensing = licensing
 
     def local(request):
         return request.client is not None and request.client.host in {'127.0.0.1', '::1'}
@@ -252,6 +256,8 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     app.include_router(assistant_router(assistant, owner, authenticate))
     app.include_router(chat_router(chat, authenticate, owner, devices))
     app.include_router(artifacts_router(artifacts, voice, assistant, authenticate, owner))
+    app.include_router(license_router(licensing, authenticate, owner))
+    app.include_router(setup_router(state_dir, devices, voice, assistant, licensing, owner))
 
     @app.post('/api/widgets/locations')
     async def widget_locations(body: WidgetSearch, request: Request, device=Depends(authenticate)):
