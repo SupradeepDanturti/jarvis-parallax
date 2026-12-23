@@ -17,6 +17,7 @@ from .tls import dpapi
 from .agent.voice_actions import execute_tool, voice_tools, rest_entry_requested, rest_wake_requested, VOICE_SCREENS
 from .voice_history import VoiceHistory
 from .voice_alerts import HardwareAlerts
+from .voice_stt import STT_MODES, local_stt_available, resolve_stt_provider
 from .voice_wake import WAKE_MODEL, WAKE_PHRASE
 from .ambient import load_ambient_scenes
 from .agent.personal_tools import PERSONAL_NAMES, execute_personal, personal_tool_failure
@@ -26,6 +27,7 @@ from .agent.memory_files import MEMORY_FILE_NAMES, execute_memory_file
 
 MODEL_FILES = ('jarvis-medium.onnx', 'jarvis-medium.onnx.json', WAKE_MODEL,
                'melspectrogram.onnx', 'embedding_model.onnx')
+CORE_DEPENDENCIES = ('piper', 'openwakeword', 'sounddevice')
 DEPENDENCIES = ('piper', 'openwakeword', 'sounddevice', 'openai')
 
 
@@ -48,6 +50,7 @@ class VoiceService:
         self.last_actions = []
         self.output_id = None
         self.alerts_enabled = True
+        self.stt_mode = 'auto'
         self.pending_reminder = None
         self.rest = None
         self.assistant = None
@@ -63,12 +66,16 @@ class VoiceService:
                 pass
         if self.directory and (self.directory / 'settings.json').exists():
             try:
-                seconds = json.loads((self.directory / 'settings.json').read_text(encoding='utf-8')).get('followupSeconds')
+                settings = json.loads((self.directory / 'settings.json').read_text(encoding='utf-8'))
+                seconds = settings.get('followupSeconds')
                 if type(seconds) is int and seconds in {0, 15, 30}:
                     self.followup_seconds = seconds
-                alerts = json.loads((self.directory / 'settings.json').read_text(encoding='utf-8')).get('alertsEnabled')
+                alerts = settings.get('alertsEnabled')
                 if type(alerts) is bool:
                     self.alerts_enabled = alerts
+                stt_mode = settings.get('sttMode')
+                if isinstance(stt_mode, str) and stt_mode in STT_MODES:
+                    self.stt_mode = stt_mode
             except (OSError, ValueError):
                 pass
 
@@ -85,12 +92,19 @@ class VoiceService:
     def status(self):
         with self.lock:
             installed = bool(self.directory and all((self.directory / 'models' / f).is_file() for f in MODEL_FILES))
-            dependencies = all(importlib.util.find_spec(module) is not None for module in DEPENDENCIES)
+            core_installed = all(importlib.util.find_spec(module) is not None for module in CORE_DEPENDENCIES)
+            local_available = local_stt_available()
+            openai_installed = importlib.util.find_spec('openai') is not None
+            dependencies = core_installed and (local_available or openai_installed)
             configured = bool(self.directory and self.key_path.is_file())
+            active_provider = resolve_stt_provider(self.stt_mode, configured, local_available)
             alive = bool(self.process and self.process.is_alive())
             return {'phase': self.phase, 'message': self.message, 'enabled': alive and self.phase != 'preview',
                     'busy': alive, 'keyConfigured': configured, 'modelsInstalled': installed,
-                    'dependenciesInstalled': dependencies, 'ready': installed and dependencies and configured,
+                    'dependenciesInstalled': dependencies,
+                    'ready': installed and dependencies and active_provider is not None,
+                    'sttMode': self.stt_mode, 'localSttAvailable': local_available,
+                    'activeSttProvider': active_provider,
                     'lastHeard': self.last_heard, 'lastReply': self.last_reply,
                     'wakePhrase': WAKE_PHRASE, 'inputId': self.input_id,
                     'followupSeconds': self.followup_seconds, 'history': self.history.recent(12),
@@ -136,11 +150,20 @@ class VoiceService:
             self.followup_seconds = seconds
             self._save_settings()
 
+    def set_stt_mode(self, mode):
+        if not isinstance(mode, str) or mode not in STT_MODES:
+            raise HTTPException(400, 'Choose auto, local, or openai speech recognition.')
+        with self.lock:
+            self.stop()
+            self.stt_mode = mode
+            self._save_settings()
+
     def _save_settings(self):
         if self.directory:
             self.directory.mkdir(parents=True, exist_ok=True)
             (self.directory / 'settings.json').write_text(json.dumps({
-                'followupSeconds': self.followup_seconds, 'alertsEnabled': self.alerts_enabled}), encoding='utf-8')
+                'followupSeconds': self.followup_seconds, 'alertsEnabled': self.alerts_enabled,
+                'sttMode': self.stt_mode}), encoding='utf-8')
 
     def set_alerts(self, enabled):
         with self.lock:
@@ -226,12 +249,15 @@ class VoiceService:
                 raise HTTPException(409, 'Jarvis is already running. Turn it off first.')
             if not state['modelsInstalled'] or not state['dependenciesInstalled']:
                 raise HTTPException(409, 'Install the local voice components first. See the Jarvis setup guide.')
-            if not preview and not state['keyConfigured']:
+            if not preview and state['activeSttProvider'] is None:
+                if self.stt_mode == 'local':
+                    raise HTTPException(409, 'Install faster-whisper for local offline speech recognition first.')
                 raise HTTPException(409, 'Save an OpenAI key from the approved laptop browser first.')
             if time.monotonic() - self.last_started < 3:
                 raise HTTPException(429, 'Wait a moment before starting Jarvis again.')
             try:
-                key = None if preview else dpapi(self.key_path.read_bytes(), decrypt=True).decode('utf-8')
+                needs_key = not preview and state['activeSttProvider'] == 'openai'
+                key = dpapi(self.key_path.read_bytes(), decrypt=True).decode('utf-8') if needs_key else None
             except Exception:
                 raise HTTPException(409, 'Windows could not unlock the saved key. Save it again on this laptop.') from None
             from .voice_worker import worker_main
@@ -241,6 +267,7 @@ class VoiceService:
             process = context.Process(target=worker_main,
                 args=(child, stop, str(self.directory / 'models'), key, [], preview, self.input_id,
                       self.followup_seconds, [], self.output_id, self.alerts_enabled),
+                kwargs={'stt_mode': self.stt_mode},
                 daemon=True, name='G16 Jarvis')
             self.alert_policy = HardwareAlerts(self.directory / 'alerts.json' if self.directory else None)
             self.generation += 1
@@ -556,6 +583,11 @@ class FollowupRequest(BaseModel):
     seconds: int = Field(strict=True)
 
 
+class SttModeRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    mode: str = Field(min_length=4, max_length=12)
+
+
 def voice_router(service, authenticate, owner):
     router = APIRouter(prefix='/api/voice')
 
@@ -592,6 +624,11 @@ def voice_router(service, authenticate, owner):
     @router.put('/followup', dependencies=[Depends(authenticate), Depends(require_origin)])
     def followup(body: FollowupRequest, request: Request):
         service.set_followup(body.seconds)
+        return visible_status(request)
+
+    @router.put('/stt-mode', dependencies=[Depends(owner), Depends(require_origin)])
+    def stt_mode(body: SttModeRequest, request: Request):
+        service.set_stt_mode(body.mode)
         return visible_status(request)
 
     @router.get('/inputs', dependencies=[Depends(authenticate)])

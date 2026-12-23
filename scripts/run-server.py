@@ -1,4 +1,9 @@
-"""Windowless Windows startup entry point with bounded local logs."""
+"""Windowless Windows startup entry point with bounded local logs.
+
+Port 18760 serves public certificate setup only when the owner opens an
+on-demand pairing window via POST /api/onboarding/window (10 minutes default,
+clamped 1..15 minutes).
+"""
 import argparse
 import asyncio
 from contextlib import suppress
@@ -115,9 +120,10 @@ def main():
                 await asyncio.sleep(30)
 
         async def serve():
+            from backend.main import app as dashboard_app
             tls_options = {'ssl_certfile': str(tls_directory / 'server.pem'),
                            'ssl_keyfile': str(tls_directory / 'server-key.pem')} if secure else {}
-            server = uvicorn.Server(uvicorn.Config('backend.main:app', host='0.0.0.0',
+            server = uvicorn.Server(uvicorn.Config(dashboard_app, host='0.0.0.0',
                                     port=args.port, access_log=False, log_config=None,
                                     proxy_headers=False, **tls_options))
             publisher = asyncio.create_task(publish(server))
@@ -128,7 +134,8 @@ def main():
                 class SetupServer(uvicorn.Server):
                     def capture_signals(self):
                         return suppress()
-                setup_server = SetupServer(uvicorn.Config(create_onboarding(tls_directory, args.port),
+                setup_server = SetupServer(uvicorn.Config(
+                             create_onboarding(tls_directory, args.port, window=dashboard_app.state.pairing_window),
                              host='0.0.0.0', port=args.setup_port, access_log=False, log_config=None, proxy_headers=False))
                 async def run_setup():
                     try:
