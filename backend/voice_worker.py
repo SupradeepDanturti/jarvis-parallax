@@ -1,5 +1,6 @@
 """On-demand CPU voice worker. No web frontend, local LLM, or shell access."""
 from collections import deque
+import contextlib
 import ctypes
 from ctypes import wintypes
 import io
@@ -10,6 +11,7 @@ import time
 import wave
 from .agent.dashboard import Controls, HarnessError, workspace
 from .agent.voice_actions import spoken_reply, rest_entry_requested, rest_wake_requested, intro_requested
+from .voice_stt import local_stt_available, resolve_stt_provider, transcribe_pcm_wav
 from .voice_wake import WAKE_MODEL, WAKE_PHRASE, WAKE_THRESHOLD
 
 
@@ -143,7 +145,7 @@ def request_rest_action(pipe, stop, text, speak, allowed, control, waking):
 
 
 def worker_main(pipe, stop, model_directory, key, tools, preview=False, input_id=None,
-                followup_seconds=15, history=None, output_id=None, alerts_enabled=True):
+                followup_seconds=15, history=None, output_id=None, alerts_enabled=True, stt_mode='auto'):
     # Imported only in this child; disabled Jarvis adds no inference RAM to the server.
     for variable in ('OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'MKL_NUM_THREADS'):
         os.environ[variable] = '1'
@@ -216,19 +218,26 @@ def worker_main(pipe, stop, model_directory, key, tools, preview=False, input_id
         import sounddevice as sd
         from .voice_audio import resolve_input
         input_device = resolve_input(input_id)
-        from openai import OpenAI
         from openwakeword.model import Model
         wake = Model(wakeword_models=[str(directory / WAKE_MODEL)], inference_framework='onnx',
                      melspec_model_path=str(directory / 'melspectrogram.onnx'),
                      embedding_model_path=str(directory / 'embedding_model.onnx'))
-        client = OpenAI(api_key=key, base_url='https://api.openai.com/v1', timeout=15, max_retries=0)
+        provider = resolve_stt_provider(stt_mode, bool(key), local_stt_available())
+        if provider is None:
+            status('error', 'Speech recognition unavailable. Install faster-whisper or save an OpenAI key.')
+            return
+        client = None
+        if provider == 'openai':
+            from openai import OpenAI
+            client = OpenAI(api_key=key, base_url='https://api.openai.com/v1', timeout=15, max_retries=0)
         key = None
+        local_model_dir = directory / 'whisper' if (directory / 'whisper').exists() else None
         followup = False
 
         def dispatch(name, arguments):
             return request_tool_action(pipe, stop, name, arguments, allowed, control)
 
-        with client:
+        with (client if client is not None else contextlib.nullcontext()):
             while not stop.is_set():
                 if not desktop_unlocked():
                     pending_alerts.clear()
@@ -295,10 +304,12 @@ def worker_main(pipe, stop, model_directory, key, tools, preview=False, input_id
                 status('transcribing', 'Understanding your command.')
                 try:
                     with pcm_wav(command) as audio:
-                        transcript = client.audio.transcriptions.create(model='gpt-transcribe', file=audio,
-                            prompt='Laptop assistant command or conversational reply. App names may be any installed Windows application. Rest commands: enter rest mode; wake up.')
+                        if provider == 'local':
+                            text = transcribe_pcm_wav(audio, 'local', local_model_dir=local_model_dir)
+                        else:
+                            text = transcribe_pcm_wav(audio, 'openai', client=client)
                     command = None
-                    text = transcript.text.strip()[:1000]
+                    text = text.strip()[:1000]
                     if not text or not allowed():
                         continue
                     if rest_entry_requested(text):
@@ -334,10 +345,13 @@ def worker_main(pipe, stop, model_directory, key, tools, preview=False, input_id
                     followup = False
                 except Exception as error:
                     # API exceptions can contain request information. Never emit their contents.
-                    code = getattr(error, 'status_code', None)
-                    message = ('Check your OpenAI key in Jarvis settings.' if code == 401 else
-                               'OpenAI usage limit reached. Check your API billing.' if code == 429 else
-                               'Could not reach OpenAI. Check your connection and try again.')
+                    if provider == 'local':
+                        message = 'Local speech recognition failed. Check faster-whisper setup and try again.'
+                    else:
+                        code = getattr(error, 'status_code', None)
+                        message = ('Check your OpenAI key in Jarvis settings.' if code == 401 else
+                                   'OpenAI usage limit reached. Check your API billing.' if code == 429 else
+                                   'Could not reach OpenAI. Check your connection and try again.')
                     status('error', message)
                     if stop.wait(3):
                         break

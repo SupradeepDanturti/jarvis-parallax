@@ -1,0 +1,76 @@
+.desk-pro-surface{display:grid;gap:20px;max-width:1440px;margin:0 auto;padding:8px 0 36px}
+.desk-pro-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.desk-pro-card{background:linear-gradient(135deg,#151c24ee,#10161eee);border:1px solid #ffffff1a;border-radius:16px;padding:22px;display:grid;gap:16px;min-width:0}
+.desk-pro-card-full{grid-column:1 / -1}
+.desk-pro-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.desk-pro-head h2,.desk-pro-head h3{margin:0;font-size:18px;font-weight:600;letter-spacing:-.02em}
+.desk-pro-note{margin:0;font-size:12px;line-height:1.55;color:#9fb0bc}
+.desk-pro-empty{margin:0;padding:18px;border:1px dashed #ffffff20;border-radius:12px;color:#92a3b0;font-size:13px;text-align:center}
+.desk-pro-error{margin:0;padding:10px 14px;border-radius:10px;border:1px solid #ffc08344;background:#ffc08312;color:#ffc083;font-size:12px}
+.desk-pro-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.desk-pro-btn{min-height:48px;padding:10px 18px;border-radius:12px;font-size:13px;font-weight:550;background:#19222c;border:1px solid #ffffff20;color:var(--text)}
+.desk-pro-btn:hover:not(:disabled){border-color:#bbf78070;background:#1f2c2a}
+.desk-pro-btn-primary{background:#bbf780;color:#0e170a;border-color:transparent;font-weight:650}
+.desk-pro-btn-primary:hover:not(:disabled){background:#cbfa9d}
+.desk-pro-btn-danger{background:#321a1a;border-color:#ff8a8055;color:#ffb4ab}
+.desk-pro-btn-danger:hover:not(:disabled){background:#442020;border-color:#ff8a8099}
+.desk-pro-btn-sm{min-height:40px;padding:6px 12px;font-size:12px;border-radius:9px}
+
+.macro-deck-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.macro-card{background:#0e141bcc;border:1px solid #ffffff16;border-radius:13px;padding:16px;display:grid;gap:12px;min-width:0}
+.macro-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.macro-card-top strong{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.macro-step-tags{display:flex;flex-wrap:wrap;gap:6px}
+.macro-step-tag{font-size:10px;letter-spacing:.03em;padding:4px 8px;border-radius:999px;background:#ffffff0a;border:1px solid #ffffff14;color:#b8c7d2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.macro-card-actions{display:flex;gap:8px}
+.macro-card-actions .desk-pro-btn-primary{flex:1}
+
+.macro-receipt{border-top:1px solid #ffffff14;padding-top:14px;display:grid;gap:8px}
+.macro-receipt h4{margin:0;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#9fb0bc}
+.macro-receipt-list{display:grid;gap:6px}
+.macro-receipt-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 12px;border-radius:9px;background:#0b1016;font-size:12px}
+.macro-receipt-ok{border-left:3px solid #bbf780;color:#d6f5b4}
+.macro-receipt-fail{border-left:3px solid #ffc083;color:#ffd0a3}
+
+.macro-builder-form{display:grid;gap:14px}
+.desk-pro-field{display:grid;gap:6px;font-size:12px;color:#b4c2cd}
+.desk-pro-field input,.desk-pro-field select,.builder-step-row input,.builder-step-row select{min-height:44px;padding:8px 12px;background:#0b1118;border:1px solid #ffffff24;border-radius:10px;color:var(--text);font-size:13px;min-width:0;width:100%}
+.builder-steps{display:grid;gap:10px}
+.builder-step-row{display:grid;grid-template-columns:minmax(120px,.8fr) minmax(140px,1.2fr) auto;gap:8px;align-items:center}
+.builder-step-remove{min-width:44px;min-height:44px;padding:0;font-size:16px}
+
+.obs-status-pills{display:flex;flex-wrap:wrap;gap:8px}
+.obs-pill{font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:999px;border:1px solid #ffffff1c;background:#ffffff08;color:#9eb0bc}
+.obs-pill-ok{color:#bbf780;border-color:#bbf78055;background:#bbf78012}
+.obs-pill-live{color:#ff9e80;border-color:#ff704377;background:#ff70431f}
+.obs-pill-rec{color:#ffc083;border-color:#ffc08377;background:#ffc0831a}
+.obs-pill-off{color:#9eb0bc}
+.obs-scenes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.obs-scene-btn{min-height:48px;padding:8px 12px;border-radius:10px;background:#0f161e;border:1px solid #ffffff1a;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.obs-scene-active{background:#bbf7801a;border-color:#bbf78080;color:#d6f9ad;font-weight:600}
+.obs-confirm-banner{padding:14px;border-radius:12px;border:1px solid #ffc08366;background:#ffc08314;display:grid;gap:10px}
+.obs-confirm-banner p{margin:0;font-size:13px;color:#ffdcb5}
+.obs-config-details summary{cursor:pointer;font-size:12px;color:#b4c2cd;min-height:40px;display:flex;align-items:center}
+.obs-config-form{display:grid;gap:12px;padding-top:10px}
+.obs-config-row{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+
+.approvals-list{display:grid;gap:14px}
+.approval-card{background:linear-gradient(135deg,#151e28ee,#10161eee);border:1px solid #bbf78038;border-radius:16px;padding:20px;display:grid;gap:12px}
+.approval-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.approval-tool{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#bbf780;background:#bbf78014;border:1px solid #bbf78044;padding:4px 10px;border-radius:999px}
+.approval-summary{margin:0;font-size:16px;font-weight:550;line-height:1.4;overflow-wrap:anywhere}
+.approval-meta{font-size:11px;color:#93a5b3;display:flex;flex-wrap:wrap;gap:12px}
+.approval-preview{margin:0;padding:12px;border-radius:10px;background:#0a0f15;border:1px solid #ffffff12;color:#cddae4;font-size:12px;line-height:1.5;max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-family:Consolas,monospace}
+.approval-actions{display:flex;flex-wrap:wrap;gap:10px}
+.approval-actions button{min-width:130px}
+
+.nav-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;margin-left:auto;border-radius:999px;background:#bbf780;color:#0e170a;font-size:10px;font-weight:700;line-height:1}
+
+@media(max-width:900px){
+  .desk-pro-grid{grid-template-columns:1fr}
+}
+@media(max-width:600px){
+  .builder-step-row{grid-template-columns:1fr}
+  .obs-config-row{grid-template-columns:1fr}
+  .approval-actions button{flex:1}
+}

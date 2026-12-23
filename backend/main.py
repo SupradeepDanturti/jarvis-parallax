@@ -24,6 +24,8 @@ from .alarms import RestAlarms
 from .display_power import DisplayPower
 from .games import GameLibrary
 from .media import MediaMonitor
+from .macros import MacroStore, macro_router
+from .obs import ObsController, obs_router
 from .security import Pairing, require_origin, same_origin
 from .telemetry import Telemetry
 from .voice import VoiceService, voice_router
@@ -33,6 +35,7 @@ from .agent.service import AssistantService
 from .agent.routes import assistant_router
 from .agent.chat import ChatService, chat_router
 from .agent.artifacts import ArtifactStore, artifacts_router
+from .agent.approvals_bridge import ApprovalsBridge, approvals_bridge_router
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -135,7 +138,7 @@ class WidgetSearch(BaseModel):
 
 
 def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=None, alarm_path=None, apps_path=None,
-               start_jarvis=False, start_assistant=False):
+               obs_path=None, macros_path=None, start_jarvis=False, start_assistant=False):
     state_dir = ROOT / '.state/private'
     code = pairing_code or secrets.token_hex(4).upper()
     pairing = Pairing(code)
@@ -159,6 +162,9 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     alarm_audio = AlarmAudio(voice.directory, output=lambda: voice.output_id)
     rest = RestAlarms(DisplayPower(), alarm_audio, alarm_path or (None if pairing_code else state_dir / 'alarms.json'), before_ring=voice.stop)
     voice.rest = rest
+    obs = ObsController(obs_path if obs_path is not None else (None if pairing_code else state_dir / 'obs.json'))
+    macros = MacroStore(macros_path if macros_path is not None else (None if pairing_code else state_dir / 'macros.json'))
+    approvals_bridge = ApprovalsBridge(chat)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -223,6 +229,9 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     app.state.activity = activity
     app.state.rest = rest
     app.state.widgets = widgets
+    app.state.obs = obs
+    app.state.macros = macros
+    app.state.approvals_bridge = approvals_bridge
 
     def local(request):
         return request.client is not None and request.client.host in {'127.0.0.1', '::1'}
@@ -252,6 +261,9 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     app.include_router(assistant_router(assistant, owner, authenticate))
     app.include_router(chat_router(chat, authenticate, owner, devices))
     app.include_router(artifacts_router(artifacts, voice, assistant, authenticate, owner))
+    app.include_router(obs_router(obs, authenticate, owner))
+    app.include_router(macro_router(macros, registry, obs, authenticate, owner))
+    app.include_router(approvals_bridge_router(approvals_bridge, authenticate))
 
     @app.post('/api/widgets/locations')
     async def widget_locations(body: WidgetSearch, request: Request, device=Depends(authenticate)):
