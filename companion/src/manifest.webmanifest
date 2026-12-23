@@ -1,0 +1,19 @@
+{
+  "name": "AetherDeck",
+  "short_name": "AetherDeck",
+  "description": "Thin kiosk companion for AetherDeck / Jarvis Parallax over private HTTPS LAN.",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#080b11",
+  "theme_color": "#080b11",
+  "start_url": "./index.html",
+  "scope": "./",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
