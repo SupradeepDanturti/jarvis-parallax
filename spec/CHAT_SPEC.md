@@ -11,6 +11,8 @@ Start the [matching harness server](https://github.com/SupradeepDanturti/persona
 
 Open More → Chat with Jarvis. The embedded workspace includes the model picker, queue, workflows, approvals, memory and artifacts. Every approved device has the same workspace access, including connected services. Only approve trusted devices. Revocation blocks subsequent requests. The PC must remain unlocked and Personal assistant enabled. Manual browser takeover remains local to the harness.
 
+Switching dashboard screens or browser tabs keeps the current workspace, draft and open artifact in place. Jarvis checks access before showing the workspace again and discards it on lock, assistant disablement or loss of device approval. A full browser refresh still opens a new workspace frame.
+
 Voice uses the same main conversation. The optional microphone stack still requires a transcription key. Wake detection, speech playback, the saved introduction and explicit Rest requests stay local. Earlier dashboard memory, Sheets settings and files remain separate. Review workspace access before sharing a tablet. A submitted workflow can continue in the harness after the dashboard disconnects.
 
 Try asking “How much RAM am I using?”, “Show the games screen”, “Open Steam” or “Turn down the volume”. A turn can change screens once and perform one physical control. Tools are only available to the initiating Jarvis chat or voice turn. Each request has its own reply, even when queued. Background jobs cannot control the PC through this connection.

@@ -56,7 +56,6 @@ function render(){
   if(state.page==='apps')content=`<div class="apps-surface"><span class="surface-overline">YOUR APPLICATIONS, SIR</span><h2>Shall we <i>begin?</i></h2>${appTiles(true)}<p class="apps-caption">Choose an application. I’ll open it on your PC, sir.</p></div>`;
   if(state.page==='media')content=nowPlayingScreen();
   if(state.page==='voice')content=voiceScreen();
-  if(state.page==='chat')content=chatScreen();
   if(state.page==='artifacts')content=artifactScreen();
   if(assistantPages.includes(state.page))content=assistantScreen();
   if(state.page==='games')content=gamesScreen();
