@@ -1,18 +1,73 @@
 """Public certificate download only. No credentials, telemetry, or controls."""
 import html
+import math
+import threading
+import time
 from pathlib import Path
 
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 
 from .connection_info import network_addresses
 
+CLOSED_MESSAGE = 'Pairing window closed. Open a 10-minute window from AetherDeck on your PC.'
 
-def create_onboarding(tls_directory, dashboard_port):
+
+class PairingWindow:
+    """Thread-safe on-demand window controlling certificate setup availability."""
+
+    def __init__(self, wall=time.time, monotonic=time.monotonic):
+        self.wall = wall
+        self.monotonic = monotonic
+        self._lock = threading.RLock()
+        self._expires_wall: float | None = None
+        self._expires_mono: float | None = None
+
+    def _clear_if_expired(self):
+        if self._expires_mono is not None and self.monotonic() >= self._expires_mono:
+            self._expires_wall = None
+            self._expires_mono = None
+
+    def open(self, minutes: int = 10) -> dict:
+        clamped = max(1, min(15, int(minutes)))
+        with self._lock:
+            self._expires_mono = self.monotonic() + clamped * 60.0
+            self._expires_wall = self.wall() + clamped * 60.0
+            return self.status()
+
+    def close(self) -> dict:
+        with self._lock:
+            self._expires_wall = None
+            self._expires_mono = None
+            return {'open': False, 'expiresAt': None, 'remainingSeconds': 0}
+
+    def is_open(self) -> bool:
+        with self._lock:
+            self._clear_if_expired()
+            return self._expires_mono is not None
+
+    def status(self) -> dict:
+        with self._lock:
+            self._clear_if_expired()
+            if self._expires_mono is None:
+                return {'open': False, 'expiresAt': None, 'remainingSeconds': 0}
+            remaining = max(0, int(math.ceil(self._expires_mono - self.monotonic())))
+            return {
+                'open': True,
+                'expiresAt': self._expires_wall,
+                'remainingSeconds': remaining,
+            }
+
+
+def create_onboarding(tls_directory, dashboard_port, window: PairingWindow | None = None):
     directory = Path(tls_directory)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+    def require_window():
+        if window is not None and not window.is_open():
+            raise HTTPException(403, CLOSED_MESSAGE)
 
     @app.middleware('http')
     async def headers(request, call_next):
@@ -25,6 +80,7 @@ def create_onboarding(tls_directory, dashboard_port):
 
     @app.get('/', response_class=HTMLResponse)
     def index():
+        require_window()
         certificate = x509.load_pem_x509_certificate((directory / 'ca.pem').read_bytes())
         fingerprint = certificate.fingerprint(hashes.SHA256()).hex().upper()
         addresses = network_addresses()
@@ -45,6 +101,7 @@ def create_onboarding(tls_directory, dashboard_port):
 
     @app.get('/G16-Dashboard-CA.cer')
     def certificate():
+        require_window()
         return FileResponse(directory / 'G16 Dashboard CA.cer',
                             media_type='application/x-x509-ca-cert', filename='G16 Dashboard CA.cer')
 

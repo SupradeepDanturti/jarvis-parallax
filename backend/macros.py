@@ -201,10 +201,15 @@ class MacroStore:
         }
 
 
-def macro_router(macros: MacroStore, registry, obs, authenticate, owner):
+def macro_router(macros: MacroStore, registry, obs, authenticate, owner, devices=None, pin_store=None):
     router = APIRouter(prefix='/api/macros')
 
-    @router.get('', dependencies=[Depends(authenticate)])
+    def require_macros(device=Depends(authenticate)):
+        if devices is not None and not devices.has_scope(device, 'macros'):
+            raise HTTPException(403, 'Macros are disabled for this device.')
+        return device
+
+    @router.get('', dependencies=[Depends(require_macros)])
     def list_macros():
         return {'macros': macros.list()}
 
@@ -224,7 +229,7 @@ def macro_router(macros: MacroStore, registry, obs, authenticate, owner):
     def delete_macro(macro_id: str):
         return macros.delete(macro_id)
 
-    @router.post('/{macro_id}/run', dependencies=[Depends(authenticate), Depends(require_origin)])
+    @router.post('/{macro_id}/run', dependencies=[Depends(require_macros), Depends(require_origin)])
     def run_macro(macro_id: str):
         return macros.run_macro(
             macro_id,

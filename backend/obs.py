@@ -293,12 +293,18 @@ class ObsActionRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     action: Literal['start-stream', 'stop-stream', 'start-record', 'stop-record']
     nonce: str = Field(pattern=r'^[0-9a-f]{24}$')
+    pin: str | None = Field(default=None, max_length=16)
 
 
-def obs_router(obs: ObsController, authenticate, owner):
+def obs_router(obs: ObsController, authenticate, owner, devices=None, pin_store=None):
     router = APIRouter(prefix='/api/obs')
 
-    @router.get('/status', dependencies=[Depends(authenticate)])
+    def require_obs(device=Depends(authenticate)):
+        if devices is not None and not devices.has_scope(device, 'obs'):
+            raise HTTPException(403, 'OBS control is disabled for this device.')
+        return device
+
+    @router.get('/status', dependencies=[Depends(require_obs)])
     def status():
         return obs.status()
 
@@ -310,16 +316,18 @@ def obs_router(obs: ObsController, authenticate, owner):
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
 
-    @router.post('/scene', dependencies=[Depends(authenticate), Depends(require_origin)])
+    @router.post('/scene', dependencies=[Depends(require_obs), Depends(require_origin)])
     def set_scene(body: ObsSceneRequest):
         return obs.switch_scene(body.sceneName)
 
-    @router.post('/confirm', dependencies=[Depends(authenticate), Depends(require_origin)])
+    @router.post('/confirm', dependencies=[Depends(require_obs), Depends(require_origin)])
     def confirm(body: ObsConfirmRequest):
         return obs.issue_confirm(body.action)
 
-    @router.post('/action', dependencies=[Depends(authenticate), Depends(require_origin)])
-    def action(body: ObsActionRequest):
+    @router.post('/action', dependencies=[Depends(require_origin)])
+    def action(body: ObsActionRequest, device=Depends(require_obs)):
+        if pin_store is not None and pin_store.configured() and device.get('role') != 'owner':
+            pin_store.verify(body.pin)
         return obs.perform_action(body.action, body.nonce)
 
     return router

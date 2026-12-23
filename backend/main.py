@@ -15,7 +15,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from .controllers import AppRegistry, media_action
-from .devices import COOKIE, DEVICE_TTL, PENDING_TTL, DeviceStore
+from .devices import COOKIE, DEVICE_TTL, PENDING_TTL, DeviceStore, PinStore
+from .onboarding import PairingWindow
 from .display import DisplayReports
 from .focus import FocusTimer
 from .activity import ActivityMonitor
@@ -49,6 +50,21 @@ class PairRequest(BaseModel):
 class DeviceRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     name: str = Field(min_length=1, max_length=60)
+
+
+class DeviceScopesRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    scopes: dict[str, bool]
+
+
+class PinRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    pin: str = Field(min_length=4, max_length=8, pattern=r'^[0-9]{4,8}$')
+
+
+class PairingWindowRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    minutes: int = Field(default=10, strict=True)
 
 
 class LaunchRequest(BaseModel):
@@ -138,11 +154,13 @@ class WidgetSearch(BaseModel):
 
 
 def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=None, alarm_path=None, apps_path=None,
-               obs_path=None, macros_path=None, start_jarvis=False, start_assistant=False):
+               obs_path=None, macros_path=None, pin_path=None, start_jarvis=False, start_assistant=False):
     state_dir = ROOT / '.state/private'
     code = pairing_code or secrets.token_hex(4).upper()
     pairing = Pairing(code)
     devices = DeviceStore(device_db or (':memory:' if pairing_code else state_dir / 'devices.sqlite3'))
+    pin_store = PinStore(pin_path if pin_path is not None else (None if pairing_code else state_dir / 'pin.json'))
+    pairing_window = PairingWindow()
     telemetry = Telemetry(None if pairing_code else state_dir / 'thermal.json')
     registry = AppRegistry(apps_path or (None if pairing_code else state_dir / 'apps.json'))
     games = GameLibrary()
@@ -213,12 +231,16 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
         if request.url.path.startswith(('/api/assistant/', '/api/chat/')):
             # FastAPI's default validation detail includes the submitted input.
             return JSONResponse({'detail': 'Check the assistant entry and try again.'}, status_code=422)
+        if request.url.path.startswith('/api/security/pin'):
+            return JSONResponse({'detail': 'PIN must be 4 to 8 digits.'}, status_code=422)
         return await request_validation_exception_handler(request, error)
     app.state.pairing = pairing
     app.state.telemetry = telemetry
     app.state.registry = registry
     app.state.games = games
     app.state.devices = devices
+    app.state.pin_store = pin_store
+    app.state.pairing_window = pairing_window
     app.state.display_reports = display_reports
     app.state.media = media_monitor
     app.state.voice = voice
@@ -261,9 +283,9 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     app.include_router(assistant_router(assistant, owner, authenticate))
     app.include_router(chat_router(chat, authenticate, owner, devices))
     app.include_router(artifacts_router(artifacts, voice, assistant, authenticate, owner))
-    app.include_router(obs_router(obs, authenticate, owner))
-    app.include_router(macro_router(macros, registry, obs, authenticate, owner))
-    app.include_router(approvals_bridge_router(approvals_bridge, authenticate))
+    app.include_router(obs_router(obs, authenticate, owner, devices=devices, pin_store=pin_store))
+    app.include_router(macro_router(macros, registry, obs, authenticate, owner, devices=devices, pin_store=pin_store))
+    app.include_router(approvals_bridge_router(approvals_bridge, authenticate, devices=devices, pin_store=pin_store))
 
     @app.post('/api/widgets/locations')
     async def widget_locations(body: WidgetSearch, request: Request, device=Depends(authenticate)):
@@ -356,6 +378,38 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
         devices.revoke(device_id)
         display_reports.remove(device_id)
         return {'ok': True}
+
+    @app.put('/api/devices/{device_id}/scopes', dependencies=[Depends(owner), Depends(require_origin)])
+    def update_device_scopes(device_id: str, body: DeviceScopesRequest):
+        device = devices.set_scopes(device_id, body.scopes)
+        return {'ok': True, 'device': device}
+
+    @app.get('/api/security/pin', dependencies=[Depends(authenticate)])
+    def pin_status():
+        return {'configured': pin_store.configured()}
+
+    @app.put('/api/security/pin', dependencies=[Depends(owner), Depends(require_origin)])
+    def set_pin(body: PinRequest):
+        pin_store.set_pin(body.pin)
+        return {'ok': True, 'configured': True}
+
+    @app.delete('/api/security/pin', dependencies=[Depends(owner), Depends(require_origin)])
+    def clear_pin():
+        pin_store.clear_pin()
+        return {'ok': True, 'configured': False}
+
+    @app.get('/api/onboarding/window', dependencies=[Depends(owner)])
+    def get_pairing_window():
+        return pairing_window.status()
+
+    @app.post('/api/onboarding/window', dependencies=[Depends(owner), Depends(require_origin)])
+    def open_pairing_window(body: PairingWindowRequest | None = None):
+        minutes = body.minutes if body is not None else 10
+        return pairing_window.open(minutes)
+
+    @app.delete('/api/onboarding/window', dependencies=[Depends(owner), Depends(require_origin)])
+    def close_pairing_window():
+        return pairing_window.close()
 
     @app.post("/api/logout", dependencies=[Depends(authenticate), Depends(require_origin)])
     def logout(request: Request, response: Response):

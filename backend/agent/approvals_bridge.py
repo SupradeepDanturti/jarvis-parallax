@@ -149,10 +149,16 @@ class ApprovalDecisionRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     decision: Literal['approve', 'reject']
     expectedDigest: str = Field(min_length=1, max_length=128)
+    pin: str | None = Field(default=None, max_length=16)
 
 
-def approvals_bridge_router(bridge: ApprovalsBridge, authenticate):
-    router = APIRouter(prefix='/api/desk', dependencies=[Depends(authenticate)])
+def approvals_bridge_router(bridge: ApprovalsBridge, authenticate, devices=None, pin_store=None):
+    def require_approvals(device=Depends(authenticate)):
+        if devices is not None and not devices.has_scope(device, 'approvals'):
+            raise HTTPException(403, 'Desk approvals are disabled for this device.')
+        return device
+
+    router = APIRouter(prefix='/api/desk', dependencies=[Depends(require_approvals)])
 
     def secure(request: Request):
         if request.url.scheme != 'https':
@@ -164,8 +170,11 @@ def approvals_bridge_router(bridge: ApprovalsBridge, authenticate):
         return await bridge.list_pending()
 
     @router.post('/approvals/{approval_id}/decision', dependencies=[Depends(require_origin)])
-    async def decide_approval(approval_id: str, body: ApprovalDecisionRequest, request: Request):
+    async def decide_approval(approval_id: str, body: ApprovalDecisionRequest, request: Request,
+                              device=Depends(require_approvals)):
         secure(request)
+        if pin_store is not None and pin_store.configured() and device.get('role') != 'owner':
+            pin_store.verify(body.pin)
         return await bridge.decide(approval_id, body.decision, body.expectedDigest)
 
     @router.post('/morning-brief', dependencies=[Depends(require_origin)])
