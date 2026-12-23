@@ -120,7 +120,7 @@ function renderQrCards(setup) {
       <div class="setup-card-head">
         <div>
           <span class="setup-kicker">STEP 2 · ENCRYPTED DASHBOARD</span>
-          <h2>Scan to Open Parallax</h2>
+          <h2>Scan to Open AetherDeck</h2>
         </div>
         <span class="setup-badge ${setup.approvedTablets > 0 ? 'is-done' : ''}">${Number(setup.approvedTablets || 0)} Tablet${setup.approvedTablets === 1 ? '' : 's'} Paired</span>
       </div>
@@ -145,11 +145,11 @@ function renderLicenseCard(license, isOwner) {
   const proItems = license?.features?.pro || [];
   const isPro = Boolean(license?.isPro);
   const tierLabel = isPro ? String(license.activeTier || 'pro').toUpperCase() : 'FREE';
-  const checkoutUrl = isSafeHttpsUrl(license?.checkoutUrl) ? license.checkoutUrl : 'https://jarvisparallax.com/pro';
+  const checkoutUrl = isSafeHttpsUrl(license?.checkoutUrl) ? license.checkoutUrl : 'https://aetherdeck.app/pro';
 
   const activeDetails = isPro
     ? `<div class="license-active-grid">
-        <div class="license-active-item"><span>Plan</span><strong>Jarvis Parallax ${escapeHtml(tierLabel)}</strong></div>
+        <div class="license-active-item"><span>Plan</span><strong>AetherDeck ${escapeHtml(tierLabel)}</strong></div>
         <div class="license-active-item"><span>License ID</span><strong>${escapeHtml(license.licenseId || 'Verified')}</strong></div>
         <div class="license-active-item"><span>Licensed To</span><strong>${escapeHtml(license.email || 'Private')}</strong></div>
         <div class="license-active-item"><span>Issued</span><strong>${escapeHtml(license.issuedAt ? new Date(license.issuedAt).toLocaleDateString() : '—')}</strong></div>
@@ -165,8 +165,8 @@ function renderLicenseCard(license, isOwner) {
             <p class="setup-status-msg ${setupProError ? 'is-error' : ''}" id="setup-license-status" role="status">${escapeHtml(setupProMessage)}</p>
           </div>`
         : `<form class="license-form" id="license-activate-form">
-            <label for="license-key-input">Offline Ed25519 License Key (JPPRO1...)</label>
-            <input class="license-input" id="license-key-input" name="key" type="text" autocomplete="off" spellcheck="false" placeholder="JPPRO1.eyJlbWFpbCI6..." required ${setupProBusy ? 'disabled' : ''}>
+            <label for="license-key-input">Offline Ed25519 License Key (ADPRO1... / JPPRO1...)</label>
+            <input class="license-input" id="license-key-input" name="key" type="text" autocomplete="off" spellcheck="false" placeholder="ADPRO1.eyJlbWFpbCI6..." required ${setupProBusy ? 'disabled' : ''}>
             <div class="setup-actions-row">
               <button type="submit" class="setup-btn setup-btn-primary" ${setupProBusy ? 'disabled' : ''}>Activate Pro License</button>
               <a class="setup-btn" href="${escapeHtml(checkoutUrl)}" target="_blank" rel="noopener noreferrer">Get Pro · ${escapeHtml(license?.price || '$29 one-time')}</a>
@@ -179,7 +179,7 @@ function renderLicenseCard(license, isOwner) {
     <div class="setup-card-head">
       <div>
         <span class="setup-kicker">OFFLINE ED25519 LICENSE · NO SUBSCRIPTION</span>
-        <h2>Jarvis Parallax Free vs Pro</h2>
+        <h2>AetherDeck Free vs Pro</h2>
       </div>
       <span class="setup-badge ${isPro ? 'is-pro' : ''}">${escapeHtml(tierLabel)} TIER</span>
     </div>
@@ -196,7 +196,7 @@ function renderLicenseCard(license, isOwner) {
       </div>
       <div class="pro-tier-col tier-pro">
         <div class="pro-tier-head">
-          <h3>Parallax Pro</h3>
+          <h3>AetherDeck Pro</h3>
           <span class="pro-price">${escapeHtml(license?.price || '$29 one-time')}</span>
         </div>
         <ul class="pro-feature-list">
@@ -216,7 +216,7 @@ function renderSetupProBody() {
   if (!isOwner) {
     return `<div class="setup-owner-notice">
       <strong>PC Owner Screen Required for Pairing &amp; Licensing.</strong><br>
-      Open <code>https://localhost:18761/#setup</code> on your Windows PC to view tablet pairing QR codes, approve pending tablets, or activate your Jarvis Parallax Pro key.
+      Open <code>https://localhost:18761/#setup</code> on your Windows PC to view tablet pairing QR codes, approve pending tablets, or activate your AetherDeck Pro key.
     </div>
     ${licenseStatusData ? renderLicenseCard(licenseStatusData, false) : `<article class="setup-glass-card"><p class="section-note">Loading license details…</p></article>`}`;
   }
@@ -302,8 +302,8 @@ document.addEventListener('submit', async (event) => {
     if (epoch !== setupProEpoch) return;
     licenseStatusData = updated;
     setupProError = false;
-    setupProMessage = 'Jarvis Parallax Pro activated. Welcome aboard, sir.';
-    toast('Jarvis Parallax Pro activated.');
+    setupProMessage = 'AetherDeck Pro activated. Welcome aboard, sir.';
+    toast('AetherDeck Pro activated.');
     await refreshSetupPro(true);
   } catch (error) {
     if (epoch === setupProEpoch) {

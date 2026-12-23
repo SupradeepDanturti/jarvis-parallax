@@ -1,4 +1,4 @@
-"""Offline-verifiable Ed25519 Pro license system for Jarvis Parallax ($29 one-time)."""
+"""Offline-verifiable Ed25519 Pro license system for AetherDeck ($29 one-time)."""
 from __future__ import annotations
 
 import base64
@@ -18,14 +18,18 @@ from pydantic import BaseModel, ConfigDict, Field
 from .security import require_origin
 from .tls import dpapi
 
-KEY_PREFIX = "JPPRO1"
-PRODUCT_ID = "jarvis-parallax"
+KEY_PREFIX = "ADPRO1"
+LEGACY_KEY_PREFIX = "JPPRO1"
+VALID_KEY_PREFIXES = frozenset({KEY_PREFIX, LEGACY_KEY_PREFIX})
+PRODUCT_ID = "aetherdeck"
+LEGACY_PRODUCT_ID = "jarvis-parallax"
+VALID_PRODUCTS = frozenset({PRODUCT_ID, LEGACY_PRODUCT_ID})
 VALID_TIERS = frozenset({"pro", "lifetime"})
 
 # Default production placeholder Ed25519 verifying key (32-byte raw public key, base64url).
-# Rotate in production via the PARALLAX_LICENSE_PUBLIC_KEY environment variable.
+# Rotate in production via AETHERDECK_LICENSE_PUBLIC_KEY (or legacy PARALLAX_LICENSE_PUBLIC_KEY).
 DEFAULT_PUBLIC_KEY = "2vYQg3Xl6eMrcDZMRG1UNEPTsXrv8Yunib1ceCohK98"
-DEFAULT_CHECKOUT_URL = "https://jarvisparallax.com/pro"
+DEFAULT_CHECKOUT_URL = "https://aetherdeck.app/pro"
 
 ENTITLEMENTS_MANIFEST: dict[str, list[dict[str, str]]] = {
     "free": [
@@ -81,13 +85,20 @@ def sign_license(
     license_id: str | None = None,
     seats: int = 1,
     issued_at: str | None = None,
+    product: str = PRODUCT_ID,
+    key_prefix: str | None = None,
 ) -> str:
-    """Mint an offline-verifiable JPPRO1 license key signed with an Ed25519 private key."""
+    """Mint an offline-verifiable ADPRO1 (or legacy JPPRO1) license key signed with Ed25519."""
     clean_email = (email or "").strip()
     if not clean_email or "@" not in clean_email or len(clean_email) > 254:
         raise ValueError("A valid email address is required.")
     if tier not in VALID_TIERS:
         raise ValueError(f"Tier must be one of {sorted(VALID_TIERS)}.")
+    if product not in VALID_PRODUCTS:
+        raise ValueError(f"Product must be one of {sorted(VALID_PRODUCTS)}.")
+    prefix = key_prefix or (LEGACY_KEY_PREFIX if product == LEGACY_PRODUCT_ID else KEY_PREFIX)
+    if prefix not in VALID_KEY_PREFIXES:
+        raise ValueError(f"Key prefix must be one of {sorted(VALID_KEY_PREFIXES)}.")
     if type(seats) is not int or seats < 1 or seats > 1000:
         raise ValueError("Seats must be an integer between 1 and 1000.")
 
@@ -96,7 +107,8 @@ def sign_license(
         raise ValueError("Ed25519 private key must be 32 raw bytes.")
     private = Ed25519PrivateKey.from_private_bytes(priv_raw)
 
-    lid = (license_id or f"JP-{secrets.token_hex(6).upper()}").strip()
+    id_tag = "JP" if prefix == LEGACY_KEY_PREFIX else "AD"
+    lid = (license_id or f"{id_tag}-{secrets.token_hex(6).upper()}").strip()
     if not lid or len(lid) > 80:
         raise ValueError("Invalid licenseId.")
     ts = issued_at or datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -104,7 +116,7 @@ def sign_license(
     datetime.fromisoformat(ts.replace("Z", "+00:00"))
 
     payload = {
-        "product": PRODUCT_ID,
+        "product": product,
         "tier": tier,
         "licenseId": lid,
         "email": clean_email,
@@ -113,22 +125,27 @@ def sign_license(
     }
     payload_bytes = json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
     payload_b64 = _b64url_encode(payload_bytes)
-    signing_input = f"{KEY_PREFIX}.{payload_b64}".encode("ascii")
+    signing_input = f"{prefix}.{payload_b64}".encode("ascii")
     sig_b64 = _b64url_encode(private.sign(signing_input))
-    return f"{KEY_PREFIX}.{payload_b64}.{sig_b64}"
+    return f"{prefix}.{payload_b64}.{sig_b64}"
 
 
 def verify_license(key_str: str, public_key_b64: str | None = None) -> dict:
-    """Verify a JPPRO1 license key offline using Ed25519. Raises ValueError on failure."""
+    """Verify an ADPRO1 or legacy JPPRO1 license key offline using Ed25519. Raises ValueError on failure."""
     if not isinstance(key_str, str):
         raise ValueError("License key must be a string.")
     cleaned = "".join(key_str.strip().split())
     parts = cleaned.split(".")
-    if len(parts) != 3 or parts[0] != KEY_PREFIX:
-        raise ValueError("Invalid license key format. Expected JPPRO1.<payload>.<signature>.")
+    if len(parts) != 3 or parts[0] not in VALID_KEY_PREFIXES:
+        raise ValueError("Invalid license key format. Expected ADPRO1.<payload>.<signature> (or legacy JPPRO1).")
     prefix, payload_b64, sig_b64 = parts
 
-    pub_b64 = (public_key_b64 or os.environ.get("PARALLAX_LICENSE_PUBLIC_KEY") or DEFAULT_PUBLIC_KEY).strip()
+    pub_b64 = (
+        public_key_b64
+        or os.environ.get("AETHERDECK_LICENSE_PUBLIC_KEY")
+        or os.environ.get("PARALLAX_LICENSE_PUBLIC_KEY")
+        or DEFAULT_PUBLIC_KEY
+    ).strip()
     pub_raw = _b64url_decode(pub_b64)
     if len(pub_raw) != 32:
         raise ValueError("Configured Ed25519 verifying public key is invalid.")
@@ -151,8 +168,9 @@ def verify_license(key_str: str, public_key_b64: str | None = None) -> dict:
 
     if not isinstance(payload, dict):
         raise ValueError("License payload must be an object.")
-    if payload.get("product") != PRODUCT_ID:
-        raise ValueError("License key is not for Jarvis Parallax.")
+    product = payload.get("product")
+    if product not in VALID_PRODUCTS:
+        raise ValueError("License key is not for AetherDeck.")
     tier = payload.get("tier")
     if tier not in VALID_TIERS:
         raise ValueError("License tier is not recognized.")
@@ -175,7 +193,7 @@ def verify_license(key_str: str, public_key_b64: str | None = None) -> dict:
         raise ValueError("License seats must be an integer >= 1.")
 
     return {
-        "product": PRODUCT_ID,
+        "product": product,
         "tier": tier,
         "licenseId": license_id.strip(),
         "email": email.strip(),
@@ -218,7 +236,12 @@ class LicenseStore:
             self._load()
 
     def _effective_public_key(self) -> str:
-        return (self.public_key or os.environ.get("PARALLAX_LICENSE_PUBLIC_KEY") or DEFAULT_PUBLIC_KEY).strip()
+        return (
+            self.public_key
+            or os.environ.get("AETHERDECK_LICENSE_PUBLIC_KEY")
+            or os.environ.get("PARALLAX_LICENSE_PUBLIC_KEY")
+            or DEFAULT_PUBLIC_KEY
+        ).strip()
 
     def _load(self) -> None:
         if not self.path or not self.path.exists():
@@ -268,10 +291,15 @@ class LicenseStore:
             is_pro = payload is not None and payload.get("tier") in VALID_TIERS
             return {
                 "product": PRODUCT_ID,
+                "displayName": "AetherDeck Pro" if is_pro else "AetherDeck Free",
                 "activeTier": payload["tier"] if is_pro else "free",
                 "isPro": is_pro,
                 "price": "$29 one-time",
-                "checkoutUrl": os.environ.get("PARALLAX_CHECKOUT_URL", DEFAULT_CHECKOUT_URL),
+                "checkoutUrl": (
+                    os.environ.get("AETHERDECK_CHECKOUT_URL")
+                    or os.environ.get("PARALLAX_CHECKOUT_URL")
+                    or DEFAULT_CHECKOUT_URL
+                ),
                 "email": mask_email(payload["email"]) if payload else None,
                 "licenseId": mask_license_id(payload["licenseId"]) if payload else None,
                 "issuedAt": payload["issuedAt"] if payload else None,

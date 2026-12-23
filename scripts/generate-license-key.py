@@ -1,4 +1,4 @@
-"""CLI utility to generate Ed25519 keypairs, issue, and verify Jarvis Parallax Pro license keys."""
+"""CLI utility to generate Ed25519 keypairs, issue, and verify AetherDeck Pro license keys."""
 from __future__ import annotations
 
 import argparse
@@ -42,6 +42,7 @@ def _cmd_issue(args: argparse.Namespace) -> int:
             tier=args.tier,
             license_id=args.license_id,
             seats=args.seats,
+            product=args.product,
         )
     except ValueError as exc:
         raise SystemExit(f"Error: {exc}") from None
@@ -50,7 +51,12 @@ def _cmd_issue(args: argparse.Namespace) -> int:
 
 
 def _cmd_verify(args: argparse.Namespace) -> int:
-    pub = args.public_key or os.environ.get("PARALLAX_LICENSE_PUBLIC_KEY") or DEFAULT_PUBLIC_KEY
+    pub = (
+        args.public_key
+        or os.environ.get("AETHERDECK_LICENSE_PUBLIC_KEY")
+        or os.environ.get("PARALLAX_LICENSE_PUBLIC_KEY")
+        or DEFAULT_PUBLIC_KEY
+    )
     try:
         payload = verify_license(args.key, public_key_b64=pub)
     except ValueError as exc:
@@ -60,25 +66,31 @@ def _cmd_verify(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Jarvis Parallax Ed25519 License Key Tool")
+    parser = argparse.ArgumentParser(description="AetherDeck Ed25519 License Key Tool")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_keygen = sub.add_parser("keygen", help="Generate a new Ed25519 public/private keypair (base64url)")
     p_keygen.set_defaults(func=_cmd_keygen)
 
-    p_issue = sub.add_parser("issue", help="Mint a signed JPPRO1 license key")
+    p_issue = sub.add_parser("issue", help="Mint a signed ADPRO1 (or legacy JPPRO1) license key")
     key_group = p_issue.add_mutually_exclusive_group(required=True)
     key_group.add_argument("--private-key-env", help="Name of environment variable holding the base64url private key")
     key_group.add_argument("--private-key-file", help="Path to a file containing the base64url private key")
     key_group.add_argument("--private-key", help="Base64url private key (local dev only)")
     p_issue.add_argument("--email", required=True, help="Buyer email address")
     p_issue.add_argument("--tier", choices=("pro", "lifetime"), default="pro", help="License tier")
+    p_issue.add_argument(
+        "--product",
+        choices=("aetherdeck", "jarvis-parallax"),
+        default="aetherdeck",
+        help="Product identifier (default: aetherdeck; jarvis-parallax issues legacy JPPRO1)",
+    )
     p_issue.add_argument("--license-id", default=None, help="Optional custom license ID")
     p_issue.add_argument("--seats", type=int, default=1, help="Number of seats (default: 1)")
     p_issue.set_defaults(func=_cmd_issue)
 
-    p_verify = sub.add_parser("verify", help="Verify a JPPRO1 license key offline and print its payload")
-    p_verify.add_argument("--key", required=True, help="JPPRO1 license key to verify")
+    p_verify = sub.add_parser("verify", help="Verify an ADPRO1 or legacy JPPRO1 license key offline and print its payload")
+    p_verify.add_argument("--key", required=True, help="ADPRO1 or legacy JPPRO1 license key to verify")
     p_verify.add_argument("--public-key", default=None, help="Base64url Ed25519 verifying public key")
     p_verify.set_defaults(func=_cmd_verify)
 

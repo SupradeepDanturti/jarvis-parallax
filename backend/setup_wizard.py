@@ -120,7 +120,7 @@ def setup_router(
                     else (
                         f"{len(pending_list)} pending browser waiting for your approval."
                         if pending_list
-                        else "Scan Step 1 to install the CA, then scan Step 2 to open Parallax."
+                        else "Scan Step 1 to install the CA, then scan Step 2 to open AetherDeck."
                     )
                 ),
             },
@@ -136,7 +136,7 @@ def setup_router(
             },
             {
                 "id": "pro",
-                "title": "Jarvis Parallax Pro license",
+                "title": "AetherDeck Pro license",
                 "done": is_pro,
                 "detail": (
                     f"Active ({license_tier.upper()})."

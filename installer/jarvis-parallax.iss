@@ -1,13 +1,13 @@
-; Inno Setup 6 script for Jarvis Parallax (per-user, zero-UAC Windows installer)
+; Inno Setup 6 script for AetherDeck (per-user, zero-UAC Windows installer)
 #ifndef MyAppVersion
   #define MyAppVersion "1.0.0"
 #endif
 
-#define MyAppName "Jarvis Parallax"
+#define MyAppName "AetherDeck"
 #define MyAppPublisher "Supradeep Danturti"
 #define MyAppURL "https://supradeep.dev"
-#define MyAppExeName "JarvisParallax.exe"
-#define MyDistDir "..\dist\JarvisParallax"
+#define MyAppExeName "AetherDeck.exe"
+#define MyDistDir "..\dist\AetherDeck"
 
 [Setup]
 AppId={{8E9B3C42-7A41-4F6B-9E38-2C41F9A71B20}
@@ -18,14 +18,14 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
-DefaultDirName={localappdata}\JarvisParallax
+DefaultDirName={localappdata}\AetherDeck
 DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist\installer
-OutputBaseFilename=JarvisParallaxSetup
+OutputBaseFilename=AetherDeckSetup
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -49,7 +49,7 @@ Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "JarvisParallax"; ValueData: """{app}\{#MyAppExeName}"" --no-browser"; Flags: uninsdeletevalue; Tasks: autostart
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "AetherDeck"; ValueData: """{app}\{#MyAppExeName}"" --no-browser"; Flags: uninsdeletevalue; Tasks: autostart
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
@@ -68,7 +68,7 @@ begin
       if not UninstallSilent then
       begin
         Answer := MsgBox(
-          'Do you also want to delete your saved Jarvis Parallax settings, paired devices, logs, and local HTTPS certificates in:' + #13#10 +
+          'Do you also want to delete your saved AetherDeck settings, paired devices, logs, and local HTTPS certificates in:' + #13#10 +
           StateDir + #13#10#13#10 +
           'Choose No to preserve your local data for future reinstalls or upgrades.',
           mbConfirmation,

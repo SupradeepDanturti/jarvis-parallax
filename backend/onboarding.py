@@ -43,7 +43,7 @@ def create_onboarding(tls_directory, dashboard_port):
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Jarvis Parallax · Tablet Setup</title>
+<title>AetherDeck · Tablet Setup</title>
 <style>
 :root{{--bg:#080b11;--card:#11161f;--border:#232b36;--text:#eef2f7;--muted:#93a0b2;--accent:#bbf780;--warn:#ffc083}}
 *{{box-sizing:border-box}}
@@ -75,7 +75,7 @@ a{{color:var(--accent)}}
 </head>
 <body>
 <main>
-  <span class="kicker">JARVIS PARALLAX · TABLET SETUP</span>
+  <span class="kicker">AETHERDECK · TABLET SETUP</span>
   <h1>Pair your tablet in 60 seconds.</h1>
   <p class="lead">One local CA certificate install. One PC approval. Then encrypted HTTPS on your Wi-Fi.</p>
 
@@ -124,7 +124,7 @@ a{{color:var(--accent)}}
   </section>
 
   <section class="card">
-    <h2>3. Open Jarvis Parallax over HTTPS</h2>
+    <h2>3. Open AetherDeck over HTTPS</h2>
     <div class="qr-wrap">
       <div class="qr-frame">{dashboard_qr}</div>
       <div class="qr-meta">

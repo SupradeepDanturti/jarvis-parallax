@@ -1,4 +1,4 @@
-"""Windows System Tray launcher for Jarvis Parallax (stdlib + Win32 ctypes)."""
+"""Windows System Tray launcher for AetherDeck (stdlib + Win32 ctypes)."""
 from __future__ import annotations
 
 import argparse
@@ -17,8 +17,8 @@ import webbrowser
 
 DEFAULT_PORT = 18761
 DEFAULT_SETUP_PORT = 18760
-APP_NAME = 'Jarvis Parallax'
-ICON_FILENAME = 'jarvis-parallax.ico'
+APP_NAME = 'AetherDeck'
+ICON_FILENAME = 'aetherdeck.ico'
 
 # Win32 constants for Shell_NotifyIconW & popup menus
 WM_NULL = 0x0000
@@ -85,7 +85,7 @@ def resolve_python_executable(explicit: str | Path | None = None) -> str:
 
 
 def generate_tray_icon(target_path: Path) -> Path | None:
-    """Generate a crisp dark-obsidian + cyan/gold Jarvis Parallax .ico using Pillow."""
+    """Generate a crisp dark-obsidian + cyan/gold AetherDeck .ico using Pillow."""
     try:
         from PIL import Image, ImageDraw
     except Exception:
@@ -327,7 +327,7 @@ class TrayController:
             {
                 'id': 1001,
                 'key': 'open_home',
-                'label': 'Open Jarvis Parallax',
+                'label': 'Open AetherDeck',
                 'action': 'open_url',
                 'section': '',
             },
@@ -453,7 +453,7 @@ class WindowsTrayApp:
         self.hwnd: int | None = None
         self.hicon: int | None = None
         self._icon_added = False
-        self._class_name = f'JarvisParallaxTray_{os.getpid()}'
+        self._class_name = f'AetherDeckTray_{os.getpid()}'
 
     def _configure_win32_signatures(self) -> None:
         self.kernel32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
@@ -665,7 +665,7 @@ def configure_logging(private_dir: Path) -> logging.Logger:
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description='Jarvis Parallax Windows System Tray launcher.')
+    parser = argparse.ArgumentParser(description='AetherDeck Windows System Tray launcher.')
     parser.add_argument('--port', type=int, default=DEFAULT_PORT)
     parser.add_argument('--setup-port', type=int, default=DEFAULT_SETUP_PORT)
     parser.add_argument('--no-jarvis', action='store_true', help='Start with microphone listening off.')

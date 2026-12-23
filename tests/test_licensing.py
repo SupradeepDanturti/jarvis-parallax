@@ -38,18 +38,34 @@ def test_default_public_key_is_valid_ed25519_key():
 
 def test_sign_and_verify_ed25519_round_trip():
     pub, priv = generate_keypair()
-    key = sign_license(priv, email="alex@example.com", tier="pro", license_id="JP-TEST-0001", seats=2)
-    assert key.startswith("JPPRO1.")
+    key = sign_license(priv, email="alex@example.com", tier="pro", license_id="AD-TEST-0001", seats=2)
+    assert key.startswith("ADPRO1.")
     payload = verify_license(key, public_key_b64=pub)
-    assert payload["product"] == "jarvis-parallax"
+    assert payload["product"] == "aetherdeck"
     assert payload["tier"] == "pro"
     assert payload["email"] == "alex@example.com"
-    assert payload["licenseId"] == "JP-TEST-0001"
+    assert payload["licenseId"] == "AD-TEST-0001"
     assert payload["seats"] == 2
     assert payload["issuedAt"]
 
     # Whitespace/newlines pasted from email should still verify cleanly
     assert verify_license(f"  {key[:20]}\n{key[20:]}  ", public_key_b64=pub) == payload
+
+    # Backward compatibility: legacy JPPRO1 / jarvis-parallax keys verify cleanly
+    legacy_key = sign_license(
+        priv,
+        email="legacy@example.com",
+        tier="lifetime",
+        license_id="JP-LEGACY-0001",
+        seats=1,
+        product="jarvis-parallax",
+    )
+    assert legacy_key.startswith("JPPRO1.")
+    legacy_payload = verify_license(legacy_key, public_key_b64=pub)
+    assert legacy_payload["product"] == "jarvis-parallax"
+    assert legacy_payload["tier"] == "lifetime"
+    assert legacy_payload["email"] == "legacy@example.com"
+    assert legacy_payload["licenseId"] == "JP-LEGACY-0001"
 
 
 def test_verify_rejects_tampered_or_wrong_key():
@@ -77,7 +93,7 @@ def test_verify_rejects_tampered_or_wrong_key():
         verify_license(f"JPPRO2.{payload_b64}.{sig_b64}", public_key_b64=pub)
 
     # Garbage input
-    for bad in ("", "not-a-key", "JPPRO1.onlytwo", "JPPRO1.abc.def.ghi"):
+    for bad in ("", "not-a-key", "ADPRO1.onlytwo", "ADPRO1.abc.def.ghi", "JPPRO1.onlytwo"):
         with pytest.raises(ValueError):
             verify_license(bad, public_key_b64=pub)
 
@@ -89,11 +105,14 @@ def test_license_store_persistence_and_masking(tmp_path):
 
     store = LicenseStore(path=license_file, public_key=pub)
     initial = store.status()
+    assert initial["product"] == "aetherdeck"
+    assert initial["displayName"] == "AetherDeck Free"
     assert initial["isPro"] is False
     assert initial["activeTier"] == "free"
     assert initial["entitlements"]["maxShortcuts"] == 8
 
     activated = store.activate(key)
+    assert activated["displayName"] == "AetherDeck Pro"
     assert activated["isPro"] is True
     assert activated["activeTier"] == "pro"
     assert activated["entitlements"]["maxShortcuts"] == 25
@@ -115,8 +134,10 @@ def test_license_store_persistence_and_masking(tmp_path):
 
 def test_license_api_authorization_and_lifecycle(monkeypatch):
     pub, priv = generate_keypair()
-    monkeypatch.setenv("PARALLAX_LICENSE_PUBLIC_KEY", pub)
-    valid_key = sign_license(priv, email="owner@example.com", tier="pro", license_id="JP-API-9999")
+    # Legacy JPPRO1 key also activates cleanly via Store & API
+    legacy_key = sign_license(priv, email="legacy@example.com", tier="pro", product="jarvis-parallax")
+    monkeypatch.setenv("AETHERDECK_LICENSE_PUBLIC_KEY", pub)
+    valid_key = sign_license(priv, email="owner@example.com", tier="pro", license_id="AD-API-9999")
 
     app = create_app(pairing_code="ABCD1234")
     with TestClient(app, client=("127.0.0.1", 50000)) as owner_client:
@@ -138,9 +159,15 @@ def test_license_api_authorization_and_lifecycle(monkeypatch):
         # Extra fields forbidden
         assert owner_client.post("/api/license/activate", json={"key": valid_key, "extra": 1}, headers=ORIGIN).status_code == 422
         # Invalid key -> 400
-        assert owner_client.post("/api/license/activate", json={"key": "JPPRO1.invalidpayload.invalidsignature"}, headers=ORIGIN).status_code == 400
+        assert owner_client.post("/api/license/activate", json={"key": "ADPRO1.invalidpayload.invalidsignature"}, headers=ORIGIN).status_code == 400
 
-        # Valid activation
+        # Valid legacy JPPRO1 activation
+        leg_res = owner_client.post("/api/license/activate", json={"key": legacy_key}, headers=ORIGIN)
+        assert leg_res.status_code == 200
+        assert leg_res.json()["isPro"] is True
+        assert leg_res.json()["displayName"] == "AetherDeck Pro"
+
+        # Valid ADPRO1 activation
         res = owner_client.post("/api/license/activate", json={"key": valid_key}, headers=ORIGIN)
         assert res.status_code == 200
         body = res.json()
@@ -176,15 +203,21 @@ def test_generate_license_key_cli(monkeypatch, tmp_path, capsys):
     kp = json.loads(capsys.readouterr().out)
     assert kp["publicKey"] and kp["privateKey"]
 
-    monkeypatch.setenv("PARALLAX_SIGNING_KEY", kp["privateKey"])
-    assert cli.main(["issue", "--private-key-env", "PARALLAX_SIGNING_KEY", "--email", "pro@user.test", "--tier", "pro"]) == 0
+    monkeypatch.setenv("AETHERDECK_SIGNING_KEY", kp["privateKey"])
+    assert cli.main(["issue", "--private-key-env", "AETHERDECK_SIGNING_KEY", "--email", "pro@user.test", "--tier", "pro"]) == 0
     issued = capsys.readouterr().out.strip()
-    assert issued.startswith("JPPRO1.")
+    assert issued.startswith("ADPRO1.")
 
     assert cli.main(["verify", "--key", issued, "--public-key", kp["publicKey"]]) == 0
     verified = json.loads(capsys.readouterr().out)
+    assert verified["product"] == "aetherdeck"
     assert verified["email"] == "pro@user.test"
     assert verified["tier"] == "pro"
+
+    assert cli.main(["issue", "--private-key-env", "AETHERDECK_SIGNING_KEY", "--email", "legacy@user.test", "--product", "jarvis-parallax"]) == 0
+    issued_legacy = capsys.readouterr().out.strip()
+    assert issued_legacy.startswith("JPPRO1.")
+    assert verify_license(issued_legacy, public_key_b64=kp["publicKey"])["product"] == "jarvis-parallax"
 
     key_file = tmp_path / "signing.key"
     key_file.write_text(kp["privateKey"], encoding="utf-8")

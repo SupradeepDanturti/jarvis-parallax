@@ -123,7 +123,7 @@ def test_upgraded_onboarding_html_has_qr_os_guides_and_strict_csp(tmp_path):
             assert res.status_code == 200
             assert res.headers["content-security-policy"] == "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"
             html = res.text
-            assert "Jarvis Parallax" in html
+            assert "AetherDeck" in html
             assert "Android" in html and "iPadOS" in html and "Windows" in html
             assert "<svg " in html
             assert "https://192.168.2.12:18761" in html

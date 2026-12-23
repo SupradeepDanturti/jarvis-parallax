@@ -21,7 +21,7 @@ const SCREENS = {
     description:
       'Greeted with “At your service” over NASA’s local Black Hole animation, with a single horizontal vitals strip, media transport, and one-tap app launchers.',
     src: '../screenshots/home.jpg',
-    alt: 'Jarvis Parallax Home screen with black-hole artwork, live telemetry strip, and floating dock',
+    alt: 'AetherDeck Home screen with black-hole artwork, live telemetry strip, and floating dock',
     highlights: [
       'Real-time CPU, RAM & GPU glance',
       'Continuous hold-to-adjust PC volume',
@@ -34,7 +34,7 @@ const SCREENS = {
     description:
       'Watch live per-core utilization, NVIDIA GPU temperatures, VRAM load, and adapter throughput streamed straight from your PC with zero cloud delay.',
     src: '../screenshots/gaming.jpg',
-    alt: 'Jarvis Parallax Live Telemetry screen showing CPU, RAM, GPU, and system readings',
+    alt: 'AetherDeck Live Telemetry screen showing CPU, RAM, GPU, and system readings',
     highlights: [
       'Native psutil + NVIDIA GPU telemetry',
       '1-hour in-memory rolling history graphs',
@@ -47,7 +47,7 @@ const SCREENS = {
     description:
       'Swipe through a sideways poster gallery of every installed PC game with locally cached artwork, launcher filters, and 44px touch Play buttons.',
     src: '../screenshots/games.jpg',
-    alt: 'Jarvis Parallax Game Library showing installed PC games with cover art and Play buttons',
+    alt: 'AetherDeck Game Library showing installed PC games with cover art and Play buttons',
     highlights: [
       'Zero launcher login or cloud scraping',
       'Auto-switches display when a game launches',
@@ -60,7 +60,7 @@ const SCREENS = {
     description:
       'Classic split-flap digits in 12-hour or 24-hour mode with immersive fullscreen, shared PC focus countdowns, and optional Minimal, Analog, and Moon faces.',
     src: '../screenshots/clock.jpg',
-    alt: 'Jarvis Parallax full-screen split-flap clock with floating dock',
+    alt: 'AetherDeck full-screen split-flap clock with floating dock',
     highlights: [
       'True split-flap transitions (respects reduced motion)',
       'Shared PC Focus timer synced across displays',
@@ -73,7 +73,7 @@ const SCREENS = {
     description:
       'Four local animated loops — including NASA’s edge-on Black Hole — play silently with zero internet streaming and auto-pause when hidden.',
     src: '../screenshots/ambient.jpg',
-    alt: 'Jarvis Parallax Ambient screen displaying Event Horizon artwork and scene switcher',
+    alt: 'AetherDeck Ambient screen displaying Event Horizon artwork and scene switcher',
     highlights: [
       '100% local video loops — zero streaming bandwidth',
       'Per-screen or unified background preferences',
@@ -86,7 +86,7 @@ const SCREENS = {
     description:
       'Mirrors Windows’ active Spotify or Brave media session with album artwork, synced play/pause state, progress seeking, and hold-to-repeat volume buttons.',
     src: '../screenshots/media.jpg',
-    alt: 'Jarvis Parallax Now Playing screen with album artwork and playback controls',
+    alt: 'AetherDeck Now Playing screen with album artwork and playback controls',
     highlights: [
       'Follows real Windows SMTC playback state',
       'Artwork & metadata stay strictly local',
@@ -112,7 +112,7 @@ const SCREENS = {
     description:
       'Say “Jarvis, enter rest mode” to power off DDC/CI desk monitors while keeping your PC awake and leaving a dim clock. Wake up to a spoken local Jarvis alarm.',
     src: '../screenshots/rest.jpg',
-    alt: 'Jarvis Parallax Rest mode and alarm screen with monitor sleep and wake alarm controls',
+    alt: 'AetherDeck Rest mode and alarm screen with monitor sleep and wake alarm controls',
     highlights: [
       'Powers off supported DDC/CI desk monitors',
       'Offline Piper alarm works even when Windows is locked',
@@ -123,8 +123,8 @@ const SCREENS = {
 
 const TIER_MODAL_COPY = {
   free: {
-    badge: 'Jarvis Parallax Free — $0',
-    title: 'Download Jarvis Parallax Free',
+    badge: 'AetherDeck Free — $0',
+    title: 'Download AetherDeck Free',
     description:
       'Get the signed Windows installer link as soon as the public release drops, or build directly from our open-source repository right now.',
     submitLabel: 'Send Me the Free Installer Link',
@@ -135,8 +135,8 @@ const TIER_MODAL_COPY = {
     ],
   },
   pro: {
-    badge: 'Jarvis Parallax Pro — $29 One-Time',
-    title: 'Reserve Jarvis Parallax Pro ($29)',
+    badge: 'AetherDeck Pro — $29 One-Time',
+    title: 'Reserve AetherDeck Pro ($29)',
     description:
       'Direct checkout opens shortly via ' +
       (CHECKOUT_CONFIG.provider === 'polar' ? 'Polar.sh' : 'Lemon Squeezy') +
@@ -155,7 +155,7 @@ const TIER_MODAL_COPY = {
       'Always-on 24/7 autonomous Personal Agent Harness with 1-click OAuth connectors and mobile push approvals. Reserve your spot in the next onboarding cohort.',
     submitLabel: 'Request Harness Cloud Access',
     perks: [
-      'Includes full Jarvis Parallax Pro desktop license',
+      'Includes full AetherDeck Pro desktop license',
       '24/7 cloud agent + Google Calendar, Gmail, Sheets & GitHub OAuth',
       'Digest-locked mobile push approvals & encrypted sync',
     ],
@@ -333,7 +333,7 @@ function initCheckoutModal() {
           const response = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email, tier: activeTier, product: 'jarvis-parallax' }),
+            body: JSON.stringify({ email, tier: activeTier, product: 'aetherdeck' }),
           });
           if (!response.ok) {
             throw new Error('Waitlist request failed');
@@ -348,8 +348,8 @@ function initCheckoutModal() {
         }
       }
 
-      const subject = encodeURIComponent(`Jarvis Parallax (${activeTier.toUpperCase()}) Early Access`);
-      const body = encodeURIComponent(`Hi Supradeep,\n\nPlease send me the link for Jarvis Parallax (${activeTier}).\nEmail: ${email}\n`);
+      const subject = encodeURIComponent(`AetherDeck (${activeTier.toUpperCase()}) Early Access`);
+      const body = encodeURIComponent(`Hi Supradeep,\n\nPlease send me the link for AetherDeck (${activeTier}).\nEmail: ${email}\n`);
       if (statusEl) {
         statusEl.textContent = `Saved locally for ${email}. You can also email ${CHECKOUT_CONFIG.supportEmail} directly.`;
       }

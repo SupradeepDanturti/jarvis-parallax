@@ -1,18 +1,18 @@
 <#
 .SYNOPSIS
-    Reproducible Windows build & optional code-signing pipeline for Jarvis Parallax.
+    Reproducible Windows build & optional code-signing pipeline for AetherDeck.
 .DESCRIPTION
     1. Verifies .venv and PyInstaller availability.
     2. Runs pytest smoke tests for the tray launcher and startup options.
     3. Generates the application tray icon via Pillow.
     4. Builds the PyInstaller onedir bundle from installer\jarvis-parallax.spec.
-    5. Optionally compiles JarvisParallaxSetup.exe with Inno Setup (ISCC.exe).
+    5. Optionally compiles AetherDeckSetup.exe with Inno Setup (ISCC.exe).
     6. Optionally Authenticode-signs built binaries when a cert thumbprint is provided.
 #>
 [CmdletBinding()]
 param(
     [switch]$SkipInno,
-    [string]$SignCertThumbprint = $env:PARALLAX_SIGN_CERT,
+    [string]$SignCertThumbprint = $(if ($env:AETHERDECK_SIGN_CERT) { $env:AETHERDECK_SIGN_CERT } else { $env:PARALLAX_SIGN_CERT }),
     [string]$TimestampUrl = 'http://timestamp.digicert.com',
     [string]$Version = '1.0.0'
 )
@@ -25,8 +25,8 @@ Set-Location -LiteralPath $projectRoot
 $venvPython = Join-Path $projectRoot '.venv\Scripts\python.exe'
 $specFile = Join-Path $projectRoot 'installer\jarvis-parallax.spec'
 $issFile = Join-Path $projectRoot 'installer\jarvis-parallax.iss'
-$distExe = Join-Path $projectRoot 'dist\JarvisParallax\JarvisParallax.exe'
-$setupExe = Join-Path $projectRoot 'dist\installer\JarvisParallaxSetup.exe'
+$distExe = Join-Path $projectRoot 'dist\AetherDeck\AetherDeck.exe'
+$setupExe = Join-Path $projectRoot 'dist\installer\AetherDeckSetup.exe'
 
 function Resolve-SignTool {
     $cmd = Get-Command signtool.exe -ErrorAction SilentlyContinue
@@ -75,7 +75,7 @@ function Invoke-CodeSign {
     }
 }
 
-Write-Host '=== Jarvis Parallax Installer Build ===' -ForegroundColor Cyan
+Write-Host '=== AetherDeck Installer Build ===' -ForegroundColor Cyan
 
 if (-not (Test-Path -LiteralPath $venvPython)) {
     throw "Virtual environment not found at $venvPython. Run 'python -m venv .venv' and install requirements.txt first."
@@ -95,9 +95,9 @@ Write-Host '[2/5] Checking PyInstaller and preparing application icon...' -Foreg
 if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller is not installed in .venv. Install it with: .\.venv\Scripts\python.exe -m pip install pyinstaller"
 }
-& $venvPython -c "from pathlib import Path; from scripts.tray_launcher import generate_tray_icon; generate_tray_icon(Path('.state/private/jarvis-parallax.ico'))"
+& $venvPython -c "from pathlib import Path; from scripts.tray_launcher import generate_tray_icon; generate_tray_icon(Path('.state/private/aetherdeck.ico'))"
 if ($LASTEXITCODE -ne 0) {
-    throw 'Failed to generate jarvis-parallax.ico.'
+    throw 'Failed to generate aetherdeck.ico.'
 }
 
 Write-Host '[3/5] Building PyInstaller onedir bundle...' -ForegroundColor Cyan

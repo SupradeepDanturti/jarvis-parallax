@@ -191,7 +191,7 @@ def test_menu_items_and_actions(tmp_path):
     non_sep = [item for item in items if item['action'] != 'separator']
     labels = [item['label'] for item in non_sep]
     assert labels == [
-        'Open Jarvis Parallax',
+        'Open AetherDeck',
         'Pair a Tablet / QR Setup',
         'Device Access',
         'Restart Server',
@@ -229,6 +229,7 @@ def test_ensure_icon_generates_valid_ico(tmp_path):
     controller = TrayController(root=tmp_path)
     icon_path = controller.ensure_icon()
     assert icon_path is not None
+    assert icon_path.name == 'aetherdeck.ico'
     assert icon_path.is_file()
     header = icon_path.read_bytes()[:4]
     # Standard Windows ICO header: reserved=0x0000, type=0x0001

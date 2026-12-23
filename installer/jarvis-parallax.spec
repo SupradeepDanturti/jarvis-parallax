@@ -1,12 +1,12 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller onedir specification for Jarvis Parallax (Windows)."""
+"""PyInstaller onedir specification for AetherDeck (Windows)."""
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_submodules
 
 SPEC_DIR = Path(SPECPATH).resolve()
 PROJECT_ROOT = SPEC_DIR.parent
-ICON_CANDIDATE = PROJECT_ROOT / '.state' / 'private' / 'jarvis-parallax.ico'
+ICON_CANDIDATE = PROJECT_ROOT / '.state' / 'private' / 'aetherdeck.ico'
 
 datas = [
     (str(PROJECT_ROOT / 'frontend'), 'frontend'),
@@ -79,7 +79,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='JarvisParallax',
+    name='AetherDeck',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -100,5 +100,5 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name='JarvisParallax',
+    name='AetherDeck',
 )
