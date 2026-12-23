@@ -1,0 +1,25 @@
+{
+  "name": "aetherdeck-companion",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zero-CDN Capacitor 6 and PWA kiosk companion wrapper for AetherDeck / Jarvis Parallax.",
+  "scripts": {
+    "cap:sync": "cap sync",
+    "android:add": "cap add android",
+    "android:open": "cap open android",
+    "ios:add": "cap add ios",
+    "ios:open": "cap open ios",
+    "check": "node --check src/app.js"
+  },
+  "dependencies": {
+    "@capacitor-community/keep-awake": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/local-notifications": "^6.0.0",
+    "@capacitor/status-bar": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/ios": "^6.0.0"
+  }
+}
