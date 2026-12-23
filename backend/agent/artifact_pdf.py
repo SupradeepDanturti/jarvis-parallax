@@ -34,7 +34,7 @@ def render_pdf(title, content):
     }
     output = BytesIO()
     document = SimpleDocTemplate(output, pagesize=A4, rightMargin=48, leftMargin=48, topMargin=48, bottomMargin=48,
-                                 title=title, author='Jarvis Parallax')
+                                 title=title, author='AetherDeck')
     story = [Paragraph(escape(title), styles['title'])]
     lines = content.splitlines()
     index = 0
@@ -76,7 +76,7 @@ def render_pdf(title, content):
         canvas.line(48, 35, A4[0]-48, 35)
         canvas.setFont('Artifact', 8)
         canvas.setFillColor(colors.HexColor('#65758a'))
-        canvas.drawString(48, 22, 'Jarvis Parallax')
+        canvas.drawString(48, 22, 'AetherDeck')
         canvas.drawRightString(A4[0]-48, 22, str(doc.page))
 
     document.build(story, onFirstPage=page, onLaterPages=page)

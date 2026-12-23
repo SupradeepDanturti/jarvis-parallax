@@ -1,4 +1,6 @@
-# Jarvis Parallax
+# AetherDeck
+
+**AetherDeck — powered by Jarvis & Personal Agent Harness.**
 
 Turn a tablet into a control panel for your Windows PC. Watch CPU, memory and GPU readings, open games, adjust playback or ask Jarvis to check your PC. The dashboard runs on Windows and opens in a browser on your tablet.
 
@@ -44,7 +46,7 @@ Actual frontend captures with sample telemetry, games, conversation, memory and 
 
 **Home — the desk display and floating dock**
 
-![Jarvis Parallax Home with black-hole artwork, sample readings and app shortcuts](docs/screenshots/home.jpg)
+![AetherDeck Home with black-hole artwork, sample readings and app shortcuts](docs/screenshots/home.jpg)
 
 <details>
 <summary>See the main frontend pages: Live, Games, Apps, Clock and Ambient</summary>

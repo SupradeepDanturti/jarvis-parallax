@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https:; base-uri 'none'">
+  <meta name="theme-color" content="#080b11">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AetherDeck">
+  <title>AetherDeck Companion</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-icon" src="./icon.svg" width="40" height="40" alt="AetherDeck logo">
+        <div>
+          <h1>AetherDeck</h1>
+          <p class="subtitle">Private LAN Tablet Companion</p>
+        </div>
+      </div>
+      <div class="status-group" aria-label="Companion runtime status">
+        <span id="runtime-badge" class="badge">Browser PWA</span>
+        <span id="wakelock-badge" class="badge badge-muted">Wake lock: Idle</span>
+        <span id="fullscreen-badge" class="badge badge-muted">Kiosk: Windowed</span>
+      </div>
+    </header>
+
+    <main class="grid">
+      <section class="column column-primary">
+        <article class="card" aria-labelledby="connect-heading">
+          <div class="card-header">
+            <div>
+              <span class="eyebrow">Step 1 · Connect PC</span>
+              <h2 id="connect-heading">Connect to your PC</h2>
+            </div>
+            <button id="qr-scan-btn" class="btn btn-secondary" type="button">Scan QR Code</button>
+          </div>
+
+          <p class="body-text">
+            Enter your PC&rsquo;s private HTTPS address or scan its pairing QR code. Only the PC origin URL is remembered on this tablet &mdash; authentication stays inside the PC&rsquo;s secure browser session.
+          </p>
+
+          <div id="qr-panel" class="qr-panel" hidden>
+            <div class="qr-video-wrap">
+              <video id="qr-video" playsinline muted></video>
+            </div>
+            <div class="qr-actions">
+              <span id="qr-status" class="helper-text" role="status">Align the PC QR code inside the frame.</span>
+              <button id="qr-stop-btn" class="btn btn-ghost" type="button">Cancel scan</button>
+            </div>
+          </div>
+          <p id="qr-fallback" class="helper-text" role="status" hidden></p>
+
+          <form id="connect-form" novalidate>
+            <div class="field-row">
+              <div class="field field-host">
+                <label for="host-input">PC Host or HTTPS Origin</label>
+                <input
+                  id="host-input"
+                  name="host"
+                  type="text"
+                  inputmode="url"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  placeholder="192.168.1.42 or my-pc.local"
+                  required
+                >
+              </div>
+              <div class="field field-port">
+                <label for="port-input">Port</label>
+                <input
+                  id="port-input"
+                  name="port"
+                  type="number"
+                  min="1"
+                  max="65535"
+                  value="18761"
+                  inputmode="numeric"
+                  required
+                >
+              </div>
+            </div>
+
+            <label class="checkbox-row" for="allow-non-private">
+              <input id="allow-non-private" name="allowNonPrivate" type="checkbox">
+              <span>I trust this non-private hostname (outside RFC 1918 / <code>.local</code> / <code>localhost</code>)</span>
+            </label>
+
+            <p id="form-error" class="message message-error" role="alert" hidden></p>
+            <p id="form-success" class="message message-success" role="status" hidden></p>
+
+            <div class="action-row">
+              <button id="save-origin-btn" class="btn btn-primary" type="submit">Save PC Address</button>
+              <button id="forget-origin-btn" class="btn btn-ghost" type="button">Forget Saved Host</button>
+            </div>
+          </form>
+
+          <div class="saved-bar">
+            <span class="saved-label">Saved PC Origin</span>
+            <code id="saved-origin-display" class="origin-value">Not configured</code>
+          </div>
+        </article>
+
+        <article class="card" aria-labelledby="launch-heading">
+          <div class="card-header">
+            <div>
+              <span class="eyebrow">Step 2 · Launch</span>
+              <h2 id="launch-heading">Quick Actions</h2>
+            </div>
+          </div>
+          <p class="body-text">
+            Jump directly into AetherDeck once your tablet trusts the PC&rsquo;s local CA certificate.
+          </p>
+          <div class="launch-grid">
+            <a id="launch-home-link" class="btn btn-primary btn-launch is-disabled" aria-disabled="true" href="#connect-heading">
+              <span>Launch AetherDeck</span>
+              <small>/#home</small>
+            </a>
+            <a id="launch-approvals-link" class="btn btn-secondary btn-launch is-disabled" aria-disabled="true" href="#connect-heading">
+              <span>Open Approvals</span>
+              <small>/#approvals</small>
+            </a>
+            <a id="launch-setup-link" class="btn btn-secondary btn-launch is-disabled" aria-disabled="true" href="#connect-heading">
+              <span>Open Setup</span>
+              <small>/#setup</small>
+            </a>
+          </div>
+        </article>
+      </section>
+
+      <section class="column column-secondary">
+        <article class="card" aria-labelledby="cert-heading">
+          <span class="eyebrow">Trusted HTTPS</span>
+          <h2 id="cert-heading">Local CA Certificate Setup</h2>
+          <p class="body-text">
+            Never bypass browser TLS warnings. Install your PC&rsquo;s public <strong>G16 Dashboard CA.cer</strong> as a CA certificate using USB or the setup-only HTTP listener:
+          </p>
+          <div class="cert-box">
+            <span class="saved-label">Setup-only HTTP URL</span>
+            <a id="cert-setup-link" class="cert-url is-disabled" aria-disabled="true" href="#cert-heading">http://&lt;HOST&gt;:18760</a>
+          </div>
+          <ul class="checklist">
+            <li>Compare the downloaded certificate&rsquo;s <strong>SHA-256 fingerprint</strong> against your PC&rsquo;s <code>G16 Command Center.txt</code> before trusting it.</li>
+            <li>On Android, install under Settings &rarr; Security &rarr; Install a certificate &rarr; CA certificate.</li>
+            <li>On iPadOS, install the profile in Settings, then enable it under General &rarr; About &rarr; Certificate Trust Settings.</li>
+          </ul>
+        </article>
+
+        <article class="card" aria-labelledby="kiosk-heading">
+          <span class="eyebrow">Display Bridge</span>
+          <h2 id="kiosk-heading">Kiosk &amp; Wake-Lock</h2>
+          <p id="kiosk-status-text" class="body-text">
+            Automatically holds screen wake lock and requests landscape fullscreen kiosk mode in Capacitor native shells and supported browsers.
+          </p>
+          <div class="action-row">
+            <button id="toggle-wakelock-btn" class="btn btn-secondary" type="button">Keep Screen Awake</button>
+            <button id="toggle-kiosk-btn" class="btn btn-secondary" type="button">Enter Fullscreen</button>
+          </div>
+        </article>
+
+        <article class="card" aria-labelledby="notif-heading">
+          <span class="eyebrow">Ambient Alerts</span>
+          <h2 id="notif-heading">Approval Notifications</h2>
+          <p id="notif-status-text" class="body-text">
+            Receive local tablet notifications when your Personal Agent Harness has pending approvals. Tapping opens <code>/#approvals</code>.
+          </p>
+          <div class="action-row">
+            <button id="enable-notif-btn" class="btn btn-secondary" type="button">Enable Notifications</button>
+            <button id="test-notif-btn" class="btn btn-ghost" type="button">Send Test Alert</button>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Zero external CDNs &middot; Strict local CSP &middot; No stored credentials</span>
+      <span>AetherDeck Companion v0.1.0</span>
+    </footer>
+  </div>
+</body>
+</html>

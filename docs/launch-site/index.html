@@ -1,0 +1,635 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AetherDeck — Turn Any Spare Tablet Into an AI-Powered PC Cockpit</title>
+  <meta
+    name="description"
+    content="Turn any spare iPad, Android, or Redmi tablet into a local-first, AI-powered Windows PC cockpit in 60 seconds. Live telemetry, game launcher, split-flap clock, voice control, and Personal Agent Harness."
+  />
+  <meta name="theme-color" content="#05070d" />
+  <meta property="og:title" content="AetherDeck — AI-Powered PC Cockpit for Any Tablet" />
+  <meta
+    property="og:description"
+    content="Live CPU/RAM/GPU telemetry, game launcher, split-flap clock, Rest mode, and Personal Agent Harness on any tablet. $29 one-time vs $250 Stream Deck."
+  />
+  <meta property="og:image" content="../screenshots/home.jpg" />
+  <meta property="og:type" content="website" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="ambient-backdrop" aria-hidden="true">
+    <div class="orb orb-cyan"></div>
+    <div class="orb orb-gold"></div>
+    <div class="grid-overlay"></div>
+  </div>
+
+  <header class="site-header" id="top">
+    <div class="container nav-inner">
+      <a class="brand" href="#top" aria-label="AetherDeck Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+            <circle cx="18" cy="18" r="15.5" stroke="url(#jpRing)" stroke-width="2" />
+            <circle cx="18" cy="18" r="9.5" stroke="#f5b942" stroke-opacity="0.85" stroke-width="1.5" stroke-dasharray="18 7" />
+            <circle cx="18" cy="18" r="4" fill="#38e8ff" />
+            <defs>
+              <linearGradient id="jpRing" x1="2" y1="2" x2="34" y2="34" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#38e8ff" />
+                <stop offset="1" stop-color="#f5b942" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <strong>AetherDeck</strong>
+          <small>powered by Jarvis &amp; Personal Agent Harness</small>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#screens">Screens</a>
+        <a href="#compare">vs Stream Deck</a>
+        <a href="#security">Security</a>
+        <a href="#setup">60s Setup</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="btn btn-ghost btn-sm" type="button" data-checkout="free">Download Free</button>
+        <button class="btn btn-primary btn-sm" type="button" data-checkout="pro">Get Pro — $29</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="eyebrow">
+            <span class="pulse-dot" aria-hidden="true"></span>
+            Local-First Windows Cockpit · Works on Any Tablet
+          </div>
+          <h1>
+            Turn any spare tablet into an
+            <span class="text-gradient">AI-powered PC cockpit</span>
+            in 60 seconds.
+          </h1>
+          <p class="hero-lead">
+            Live CPU, RAM, and NVIDIA GPU telemetry. One-tap Steam, Epic, GOG, and Riot game launching.
+            Split-flap desk clock, Spotify/Brave media controls, DDC/CI monitor Rest mode, and the embedded
+            <strong>Personal Agent Harness</strong> — running privately on your own LAN over local HTTPS.
+          </p>
+
+          <div class="hero-ctas">
+            <button class="btn btn-primary btn-lg" type="button" data-checkout="pro">
+              Get AetherDeck Pro — $29
+              <span class="btn-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="btn btn-secondary btn-lg" type="button" data-checkout="free">
+              Download Free
+            </button>
+          </div>
+
+          <ul class="hero-proof" aria-label="Highlights">
+            <li>Windows 10 &amp; 11 (No UAC admin prompt)</li>
+            <li>iPad, Android, Redmi &amp; Fire tablets</li>
+            <li>One-time $29 Pro license — no subscription</li>
+            <li>100% local HTTPS · Zero cloud telemetry</li>
+          </ul>
+        </div>
+
+        <div class="hero-visual">
+          <div class="tablet-stage">
+            <div class="tablet-glow" aria-hidden="true"></div>
+            <figure class="tablet-bezel">
+              <div class="tablet-camera" aria-hidden="true"></div>
+              <div class="tablet-screen">
+                <img
+                  src="../screenshots/home.jpg"
+                  alt="AetherDeck Home screen showing black-hole ambient artwork, live CPU, RAM, and GPU readings, media controls, and app dock on a tablet"
+                  width="1280"
+                  height="800"
+                />
+              </div>
+            </figure>
+
+            <div class="floating-pill pill-top">
+              <span class="pill-dot cyan" aria-hidden="true"></span>
+              <span>Local HTTPS · RSA-3072 CA</span>
+            </div>
+            <div class="floating-pill pill-bottom">
+              <span class="pill-dot gold" aria-hidden="true"></span>
+              <span>60s QR Pairing · DPAPI Secrets</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE SCREEN GALLERY -->
+    <section class="section" id="screens">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">20+ Touch-First Screens</span>
+          <h2>Every surface engineered for your desk.</h2>
+          <p>
+            Captured directly from AetherDeck running on Windows. No fake renders, no cloud assets,
+            and automatic responsive layout for landscape or portrait tablets.
+          </p>
+        </div>
+
+        <div class="gallery-shell">
+          <div class="gallery-tabs" role="tablist" aria-label="AetherDeck screens">
+            <button class="gallery-tab is-active" type="button" role="tab" aria-selected="true" data-screen="home">Home</button>
+            <button class="gallery-tab" type="button" role="tab" aria-selected="false" data-screen="gaming">Live Telemetry</button>
+            <button class="gallery-tab" type="button" role="tab" aria-selected="false" data-screen="games">Game Library</button>
+            <button class="gallery-tab" type="button" role="tab" aria-selected="false" data-screen="clock">Split-Flap Clock</button>
+            <button class="gallery-tab" type="button" role="tab" aria-selected="false" data-screen="ambient">Ambient</button>
+            <button class="gallery-tab" type="button" role="tab" aria-selected="false" data-screen="media">Now Playing</button>
+            <button class="gallery-tab" type="button" role="tab" aria-selected="false" data-screen="voice">Jarvis Voice</button>
+            <button class="gallery-tab" type="button" role="tab" aria-selected="false" data-screen="rest">Rest Mode</button>
+          </div>
+
+          <div class="gallery-viewport">
+            <div class="tablet-bezel tablet-bezel-wide">
+              <div class="tablet-camera" aria-hidden="true"></div>
+              <div class="tablet-screen">
+                <img
+                  id="gallery-image"
+                  src="../screenshots/home.jpg"
+                  alt="AetherDeck Home screen with black-hole artwork, live telemetry strip, and floating dock"
+                  width="1280"
+                  height="800"
+                />
+              </div>
+            </div>
+
+            <div class="gallery-caption-bar">
+              <div>
+                <div class="caption-badge" id="gallery-badge">Home HUD</div>
+                <h3 id="gallery-title">The desk display &amp; floating dock</h3>
+                <p id="gallery-description">
+                  Greeted with “At your service” over NASA’s local Black Hole animation, with a single horizontal vitals strip, media transport, and one-tap app launchers.
+                </p>
+              </div>
+              <ul class="caption-highlights" id="gallery-highlights">
+                <li>Real-time CPU, RAM &amp; GPU glance</li>
+                <li>Continuous hold-to-adjust PC volume</li>
+                <li>Auto screen wake-lock on approved tablets</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- Secondary spotlight cards using verified screenshots -->
+          <div class="spotlight-grid">
+            <article class="spotlight-card">
+              <div class="spotlight-thumb">
+                <img src="../screenshots/hardware.jpg" alt="AetherDeck Hardware monitor with live CPU, RAM, NVIDIA GPU, and optional HWiNFO sensors" loading="lazy" />
+              </div>
+              <div class="spotlight-body">
+                <span class="micro-tag">Hardware &amp; Sensors</span>
+                <h4>Honest, real-time PC vitals</h4>
+                <p>Native psutil metrics, NVIDIA GPU temp/VRAM/power, and opt-in read-only HWiNFO mapping. Missing sensors are labeled honestly — never faked.</p>
+              </div>
+            </article>
+
+            <article class="spotlight-card">
+              <div class="spotlight-thumb">
+                <img src="../screenshots/chat.jpg" alt="Embedded Personal Agent Harness chat with artifacts and shared workspace memory" loading="lazy" />
+              </div>
+              <div class="spotlight-body">
+                <span class="micro-tag">Personal Agent Harness</span>
+                <h4>Shared AI chat, memory &amp; artifacts</h4>
+                <p>Ask Jarvis from your PC or approved tablet to inspect hardware, switch screens, edit local Markdown memory, or render interactive HTML &amp; PDF reports.</p>
+              </div>
+            </article>
+
+            <article class="spotlight-card">
+              <div class="spotlight-thumb">
+                <img src="../screenshots/devices.jpg" alt="Device access approval panel showing SHA-256 browser fingerprints and 180-day revocable sessions" loading="lazy" />
+              </div>
+              <div class="spotlight-body">
+                <span class="micro-tag">Zero-Trust LAN Pairing</span>
+                <h4>Approve &amp; revoke browsers in one click</h4>
+                <p>Every tablet browser requests approval with a visible fingerprint, remembers trust for 180 days, and can be revoked instantly from your PC.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STREAM DECK COMPARISON STRIP -->
+    <section class="section section-alt" id="compare">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">Hardware vs Software Intelligence</span>
+          <h2>Why AetherDeck beats a $250 Stream Deck.</h2>
+          <p>
+            Don’t spend $250 on tiny plastic macro keys when the 10″–13″ glass display already sitting in your drawer can do ten times more.
+          </p>
+        </div>
+
+        <div class="compare-table-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th scope="col">Capability</th>
+                <th scope="col" class="col-featured">
+                  <span class="col-badge">Recommended</span>
+                  AetherDeck Pro
+                  <small>$29 one-time · Your existing tablet</small>
+                </th>
+                <th scope="col">
+                  $250 Hardware Macro Pad
+                  <small>Stream Deck XL / Loupedeck</small>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Total Upfront Cost</strong></td>
+                <td class="col-featured"><span class="check-yes">✓</span> <strong>$29 once</strong> (or $0 Free tier)</td>
+                <td><span class="check-no">✕</span> $249–$279 proprietary desk hardware</td>
+              </tr>
+              <tr>
+                <td><strong>Display &amp; Aesthetics</strong></td>
+                <td class="col-featured"><span class="check-yes">✓</span> 10″–13″ HD glass, split-flap clock &amp; 60fps local ambient loops</td>
+                <td><span class="check-no">✕</span> Small low-res buttons behind plastic keycaps</td>
+              </tr>
+              <tr>
+                <td><strong>Live PC Telemetry &amp; Games</strong></td>
+                <td class="col-featured"><span class="check-yes">✓</span> Built-in CPU/RAM/GPU graphs + auto-detected Steam/Epic/GOG/Riot covers</td>
+                <td><span class="check-mid">~</span> Manual plugin hunting &amp; cramped icons</td>
+              </tr>
+              <tr>
+                <td><strong>Autonomous AI Agent &amp; Voice</strong></td>
+                <td class="col-featured"><span class="check-yes">✓</span> Embedded Personal Agent Harness, local wake-word, Piper voice &amp; HTML/PDF artifacts</td>
+                <td><span class="check-no">✕</span> Static macros only — no agent intelligence</td>
+              </tr>
+              <tr>
+                <td><strong>Desk Rest Mode &amp; Alarms</strong></td>
+                <td class="col-featured"><span class="check-yes">✓</span> DDC/CI monitor power-off, dim night clock &amp; spoken Jarvis wake alarm</td>
+                <td><span class="check-no">✕</span> No monitor power orchestration or voice alarms</td>
+              </tr>
+              <tr>
+                <td><strong>Privacy &amp; Architecture</strong></td>
+                <td class="col-featured"><span class="check-yes">✓</span> 100% local HTTPS CA, DPAPI secrets &amp; zero cloud telemetry</td>
+                <td><span class="check-mid">~</span> Proprietary desktop suite &amp; marketplace account</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECURITY & LOCAL-FIRST TRUST STRIP -->
+    <section class="section" id="security">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">Zero-Trust Local Architecture</span>
+          <h2>Built like security software, not a weekend toy.</h2>
+          <p>
+            Your desk cockpit controls your PC and talks to your personal agent. Every layer is cryptographically isolated to your machine and your explicitly approved browsers.
+          </p>
+        </div>
+
+        <div class="trust-grid">
+          <article class="trust-card">
+            <div class="trust-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M12 3l7 3v5c0 4.97-3.05 8.86-7 10-3.95-1.14-7-5.03-7-10V6l7-3z" />
+                <path d="M9.5 12l1.8 1.8 3.6-3.8" />
+              </svg>
+            </div>
+            <h3>Private Local HTTPS CA</h3>
+            <p>
+              Generates an isolated RSA-3072 Certificate Authority on your PC with SHA-256 fingerprint verification. Traffic between your tablet and PC is TLS-encrypted end-to-end on your Wi-Fi.
+            </p>
+          </article>
+
+          <article class="trust-card">
+            <div class="trust-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="4" y="11" width="16" height="10" rx="2" />
+                <path d="M8 11V7a4 4 0 018 0v4" />
+                <circle cx="12" cy="16" r="1.2" fill="currentColor" />
+              </svg>
+            </div>
+            <h3>DPAPI Encrypted Secrets</h3>
+            <p>
+              Your local CA private key and optional API keys are sealed with Windows DPAPI tied strictly to your Windows account — never stored in plaintext or pushed to any server.
+            </p>
+          </article>
+
+          <article class="trust-card">
+            <div class="trust-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M4 12a8 8 0 0114.93-4M20 12a8 8 0 01-14.93 4" />
+                <path d="M2 2l20 20" />
+              </svg>
+            </div>
+            <h3>Zero Cloud Telemetry</h3>
+            <p>
+              Hardware metrics, detected games, running apps, and ambient videos stay 100% local. No analytics beacons, no forced account login, and full offline functionality.
+            </p>
+          </article>
+
+          <article class="trust-card">
+            <div class="trust-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4" />
+                <circle cx="12" cy="12" r="4" />
+              </svg>
+            </div>
+            <h3>Digest-Locked AI Approvals</h3>
+            <p>
+              High-impact Personal Agent Harness actions require explicit cryptographic digest approval before executing, and Jarvis automatically pauses whenever Windows is locked.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3-STEP 60-SECOND SETUP -->
+    <section class="section section-alt" id="setup">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">Zero Friction Onboarding</span>
+          <h2>Up and running in 60 seconds.</h2>
+          <p>No router port forwarding, no terminal commands, and no Windows administrator prompt required.</p>
+        </div>
+
+        <ol class="steps-grid">
+          <li class="step-card">
+            <div class="step-num">01</div>
+            <h3>Run the Windows Installer</h3>
+            <p>
+              Download <code>AetherDeckSetup.exe</code>. It installs cleanly per-user into your Windows profile, provisions your private local HTTPS CA automatically, and sits quietly in your system tray.
+            </p>
+          </li>
+          <li class="step-card">
+            <div class="step-num">02</div>
+            <h3>Scan the QR Code on Your Tablet</h3>
+            <p>
+              Point your iPad, Android, or Redmi camera at the local setup QR code. Trust your private local CA certificate once and open your encrypted LAN address over Wi-Fi.
+            </p>
+          </li>
+          <li class="step-card">
+            <div class="step-num">03</div>
+            <h3>Approve &amp; Command</h3>
+            <p>
+              Match the browser fingerprint on your PC and tap <strong>Approve</strong>. Tap Fullscreen on your tablet — your AI-powered cockpit, game library, and media deck are live.
+            </p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 3-TIER TRANSPARENT PRICING -->
+    <section class="section" id="pricing">
+      <div class="container">
+        <div class="section-header">
+          <span class="section-kicker">Simple, Honest Pricing</span>
+          <h2>Start free. Own Pro forever. Scale with Cloud Harness.</h2>
+          <p>No dark patterns, no seat taxes, and a 30-day no-questions-asked refund guarantee on every paid plan.</p>
+        </div>
+
+        <div class="pricing-grid">
+          <!-- Tier 1: Free -->
+          <article class="price-card">
+            <div class="price-head">
+              <h3>AetherDeck Free</h3>
+              <p class="price-subtitle">Everything you need to revive a spare tablet on your desk.</p>
+              <div class="price-amount">
+                <span class="price-value">$0</span>
+                <span class="price-cadence">forever</span>
+              </div>
+            </div>
+            <ul class="price-features">
+              <li>Home HUD, Live Telemetry &amp; Hardware Monitor</li>
+              <li>Auto-detected Steam, Epic, GOG &amp; Riot Game Library</li>
+              <li>Split-Flap Clock, Focus Timer &amp; Local Ambient Loops</li>
+              <li>Windows Media Controls &amp; Custom App Launcher</li>
+              <li>Private Local HTTPS CA &amp; 60s QR Tablet Pairing</li>
+              <li>1 paired tablet browser + PC local access</li>
+            </ul>
+            <button class="btn btn-secondary btn-block" type="button" data-checkout="free">
+              Download Free
+            </button>
+          </article>
+
+          <!-- Tier 2: Pro ($29 one-time) -->
+          <article class="price-card price-card-featured">
+            <div class="popular-badge">Most Popular</div>
+            <div class="price-head">
+              <h3>AetherDeck Pro</h3>
+              <p class="price-subtitle">Own the full AI cockpit forever with an offline Ed25519 license key.</p>
+              <div class="price-amount">
+                <span class="price-value">$29</span>
+                <span class="price-cadence">one-time payment</span>
+              </div>
+            </div>
+            <ul class="price-features">
+              <li><strong>Everything in Free</strong>, plus lifetime v1.x updates</li>
+              <li><strong>Offline Ed25519 license key</strong> — works 100% air-gapped</li>
+              <li><strong>Jarvis Voice</strong> — local wake-word, Piper neural voice &amp; thermal alerts</li>
+              <li><strong>Rest Mode &amp; Alarms</strong> — DDC/CI monitor sleep + spoken wake-up</li>
+              <li><strong>Unlimited tablets &amp; browsers</strong> on your LAN</li>
+              <li><strong>HWiNFO sensor mapping</strong>, extra clock faces &amp; custom widgets</li>
+              <li>Direct priority support from the creator</li>
+            </ul>
+            <button class="btn btn-primary btn-block" type="button" data-checkout="pro">
+              Get AetherDeck Pro — $29
+            </button>
+          </article>
+
+          <!-- Tier 3: Harness Cloud Pro ($19/mo) -->
+          <article class="price-card">
+            <div class="price-head">
+              <h3>Harness Cloud Pro</h3>
+              <p class="price-subtitle">24/7 always-on autonomous agent synced across PC, tablet, and phone.</p>
+              <div class="price-amount">
+                <span class="price-value">$19</span>
+                <span class="price-cadence">/ month</span>
+              </div>
+            </div>
+            <ul class="price-features">
+              <li><strong>Includes AetherDeck Pro</strong> desktop license</li>
+              <li><strong>24/7 Always-On Autonomous Agent</strong> — runs even when PC sleeps</li>
+              <li><strong>1-Click OAuth Connectors</strong> — Google Calendar, Gmail, Sheets &amp; GitHub</li>
+              <li><strong>Mobile Push Approvals</strong> — approve digest-locked actions anywhere</li>
+              <li><strong>Encrypted Workspace Sync</strong> for memory, chat &amp; HTML/PDF artifacts</li>
+              <li>Cancel anytime in two clicks</li>
+            </ul>
+            <button class="btn btn-secondary btn-block" type="button" data-checkout="cloud">
+              Start Harness Cloud — $19/mo
+            </button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ ACCORDION -->
+    <section class="section section-alt" id="faq">
+      <div class="container faq-container">
+        <div class="section-header">
+          <span class="section-kicker">Questions &amp; Answers</span>
+          <h2>Everything you want to know before installing.</h2>
+        </div>
+
+        <div class="faq-list">
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false">
+              <span>Which tablets and browsers are supported?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-panel" hidden>
+              <p>
+                Any tablet with a modern HTTPS browser works — including iPad (Safari/Chrome), Android tablets (Samsung Galaxy Tab, Redmi Pad Pro, Pixel Tablet), and Kindle Fire tablets. No App Store install is needed on the tablet; it runs full-screen straight from your PC over Wi-Fi.
+              </p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false">
+              <span>Does it require Windows admin rights or router port forwarding?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-panel" hidden>
+              <p>
+                No. <code>AetherDeckSetup.exe</code> installs per-user into your local profile with zero UAC administrator prompts, and your tablet connects over your existing private Wi-Fi LAN. No router port forwarding or public IP exposure is ever required.
+              </p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false">
+              <span>How does the $29 Pro offline license key work?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-panel" hidden>
+              <p>
+                Immediately after purchase you receive a cryptographically signed Ed25519 license key by email. Paste it once into AetherDeck on your PC and it verifies offline locally — no DRM phone-home servers, no subscriptions, and it keeps working forever even without internet.
+              </p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false">
+              <span>Do I need an OpenAI API key to use AetherDeck?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-panel" hidden>
+              <p>
+                Not for the dashboard, telemetry, game launcher, split-flap clock, ambient scenes, media controls, Rest mode, or spoken Piper hardware alerts — all of those run 100% locally. Typed chat uses your chosen Personal Agent Harness model (ChatGPT or OpenCode sign-in). Only optional voice speech-to-text transcription uses an OpenAI API key stored encrypted via Windows DPAPI.
+              </p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false">
+              <span>Will upgrading wipe my paired tablets, apps, or local certificates?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-panel" hidden>
+              <p>
+                Never. The Windows installer preserves your entire <code>.state</code> folder across upgrades so your local HTTPS CA trust, approved devices, custom app shortcuts, and preferences stay intact.
+              </p>
+            </div>
+          </div>
+
+          <div class="faq-item">
+            <button class="faq-trigger" type="button" aria-expanded="false">
+              <span>What is your refund policy?</span>
+              <span class="faq-icon" aria-hidden="true">+</span>
+            </button>
+            <div class="faq-panel" hidden>
+              <p>
+                Every AetherDeck Pro purchase and Harness Cloud Pro subscription comes with a full 30-day money-back guarantee. If it doesn’t transform your desk setup, reply to your receipt email for an immediate refund.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FINAL CTA -->
+    <section class="section final-cta">
+      <div class="container">
+        <div class="final-cta-card">
+          <span class="section-kicker">Upgrade Your Desk Today</span>
+          <h2>Give that spare tablet a real job.</h2>
+          <p>
+            Install in 60 seconds on Windows, scan the QR code, and take command of your PC with live telemetry, one-tap games, and a local-first AI agent.
+          </p>
+          <div class="hero-ctas center">
+            <button class="btn btn-primary btn-lg" type="button" data-checkout="pro">
+              Get AetherDeck Pro — $29
+              <span class="btn-arrow" aria-hidden="true">→</span>
+            </button>
+            <button class="btn btn-secondary btn-lg" type="button" data-checkout="free">
+              Download Free
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>AetherDeck</strong>
+        <p class="footer-note">Crafted by Supradeep Danturti · AetherDeck — powered by Jarvis &amp; Personal Agent Harness.</p>
+      </div>
+      <div class="footer-links">
+        <a href="#screens">Screens</a>
+        <a href="#security">Security</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/SupradeepDanturti/jarvis-parallax" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Checkout / Waitlist Fallback Modal -->
+  <div class="modal-backdrop" id="checkout-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button class="modal-close" type="button" id="modal-close-btn" aria-label="Close modal">✕</button>
+      <div class="modal-eyebrow" id="modal-badge">AetherDeck Pro</div>
+      <h3 id="modal-title">Get AetherDeck Pro — $29</h3>
+      <p class="modal-lead" id="modal-description">
+        Instant Ed25519 offline license key + signed Windows installer.
+      </p>
+
+      <ul class="modal-perks" id="modal-perks"></ul>
+
+      <form class="waitlist-form" id="waitlist-form">
+        <label class="sr-only" for="waitlist-email">Email address</label>
+        <input
+          id="waitlist-email"
+          name="email"
+          type="email"
+          required
+          placeholder="you@domain.com"
+          autocomplete="email"
+        />
+        <button class="btn btn-primary" type="submit" id="waitlist-submit">Notify &amp; Reserve Early Access</button>
+      </form>
+
+      <p class="modal-status" id="modal-status" role="status" aria-live="polite"></p>
+      <div class="modal-footer-links">
+        <a id="modal-secondary-link" href="https://github.com/SupradeepDanturti/jarvis-parallax" target="_blank" rel="noopener noreferrer">
+          View open-source build on GitHub →
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

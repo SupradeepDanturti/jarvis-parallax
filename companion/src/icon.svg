@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="AetherDeck">
+  <rect width="128" height="128" rx="28" fill="#080b11"/>
+  <rect x="6" y="6" width="116" height="116" rx="24" fill="none" stroke="#1f2937" stroke-width="2"/>
+  <circle cx="64" cy="64" r="42" fill="none" stroke="#67e8f9" stroke-width="3" stroke-dasharray="198 66" stroke-linecap="round"/>
+  <circle cx="64" cy="64" r="30" fill="none" stroke="#bbf780" stroke-width="2.5" stroke-opacity="0.85"/>
+  <path d="M46 84L64 40l18 44M52.5 70h23" fill="none" stroke="#bbf780" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="64" cy="22" r="4.5" fill="#67e8f9"/>
+</svg>

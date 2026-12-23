@@ -24,10 +24,12 @@ from .alarm_audio import AlarmAudio
 from .alarms import RestAlarms
 from .display_power import DisplayPower
 from .games import GameLibrary
+from .licensing import LicenseStore, license_router
 from .media import MediaMonitor
 from .macros import MacroStore, macro_router
 from .obs import ObsController, obs_router
 from .security import Pairing, require_origin, same_origin
+from .setup_wizard import setup_router
 from .telemetry import Telemetry
 from .voice import VoiceService, voice_router
 from .widgets import WidgetFeeds
@@ -154,7 +156,7 @@ class WidgetSearch(BaseModel):
 
 
 def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=None, alarm_path=None, apps_path=None,
-               obs_path=None, macros_path=None, pin_path=None, start_jarvis=False, start_assistant=False):
+               obs_path=None, macros_path=None, pin_path=None, license_path=None, start_jarvis=False, start_assistant=False):
     state_dir = ROOT / '.state/private'
     code = pairing_code or secrets.token_hex(4).upper()
     pairing = Pairing(code)
@@ -183,6 +185,7 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     obs = ObsController(obs_path if obs_path is not None else (None if pairing_code else state_dir / 'obs.json'))
     macros = MacroStore(macros_path if macros_path is not None else (None if pairing_code else state_dir / 'macros.json'))
     approvals_bridge = ApprovalsBridge(chat)
+    licensing = LicenseStore(license_path if license_path is not None else (None if pairing_code else state_dir / 'license.json'))
 
     @asynccontextmanager
     async def lifespan(app):
@@ -254,6 +257,7 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     app.state.obs = obs
     app.state.macros = macros
     app.state.approvals_bridge = approvals_bridge
+    app.state.licensing = licensing
 
     def local(request):
         return request.client is not None and request.client.host in {'127.0.0.1', '::1'}
@@ -286,6 +290,8 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     app.include_router(obs_router(obs, authenticate, owner, devices=devices, pin_store=pin_store))
     app.include_router(macro_router(macros, registry, obs, authenticate, owner, devices=devices, pin_store=pin_store))
     app.include_router(approvals_bridge_router(approvals_bridge, authenticate, devices=devices, pin_store=pin_store))
+    app.include_router(license_router(licensing, authenticate, owner))
+    app.include_router(setup_router(state_dir, devices, voice, assistant, licensing, owner))
 
     @app.post('/api/widgets/locations')
     async def widget_locations(body: WidgetSearch, request: Request, device=Depends(authenticate)):
