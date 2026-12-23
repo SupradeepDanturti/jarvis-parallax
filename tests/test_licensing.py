@@ -208,7 +208,7 @@ def test_generate_license_key_cli(monkeypatch, tmp_path, capsys):
     issued = capsys.readouterr().out.strip()
     assert issued.startswith("ADPRO1.")
 
-    assert cli.main(["verify", "--key", issued, "--public-key", kp["publicKey"]]) == 0
+    assert cli.main(["verify", f"--key={issued}", f"--public-key={kp['publicKey']}"]) == 0
     verified = json.loads(capsys.readouterr().out)
     assert verified["product"] == "aetherdeck"
     assert verified["email"] == "pro@user.test"
