@@ -15,6 +15,11 @@ import sys
 import time
 import webbrowser
 
+try:
+    from scripts.unified_launcher import DEFAULT_HARNESS_PORT, HarnessManager
+except ImportError:
+    from unified_launcher import DEFAULT_HARNESS_PORT, HarnessManager
+
 DEFAULT_PORT = 18761
 DEFAULT_SETUP_PORT = 18760
 APP_NAME = 'AetherDeck'
@@ -119,6 +124,10 @@ class TrayController:
         setup_port: int = DEFAULT_SETUP_PORT,
         no_jarvis: bool = False,
         no_assistant: bool = False,
+        bundle_harness: bool = True,
+        harness_root: str | Path | None = None,
+        harness_port: int = DEFAULT_HARNESS_PORT,
+        harness_manager: HarnessManager | None = None,
         python_executable: str | Path | None = None,
         popen=subprocess.Popen,
         runner=subprocess.run,
@@ -132,6 +141,7 @@ class TrayController:
         self.setup_port = int(setup_port)
         self.no_jarvis = bool(no_jarvis)
         self.no_assistant = bool(no_assistant)
+        self.bundle_harness = bool(bundle_harness)
         self.python_executable = resolve_python_executable(python_executable)
         self._popen = popen
         self._runner = runner
@@ -139,6 +149,24 @@ class TrayController:
         self._folder_opener = folder_opener
         self.logger = logger or logging.getLogger('jarvis.tray')
         self.process: subprocess.Popen | None = None
+        if harness_manager is not None:
+            self.harness: HarnessManager | None = harness_manager
+        elif self.bundle_harness:
+            bundled_candidate = self.resource_root / 'harness'
+            effective_harness = harness_root
+            if effective_harness is None and (bundled_candidate / 'backend' / 'src' / 'harness').is_dir():
+                effective_harness = bundled_candidate
+            self.harness = HarnessManager(
+                self.root,
+                self.private_dir,
+                harness_root=effective_harness,
+                port=harness_port,
+                python_exe=self.python_executable,
+                popen=popen,
+                logger=self.logger,
+            )
+        else:
+            self.harness = None
 
     @property
     def private_dir(self) -> Path:
@@ -232,7 +260,12 @@ class TrayController:
         return self.process is not None and self.process.poll() is None
 
     def start_server(self):
-        """Spawn the background dashboard server if not already running."""
+        """Spawn the background dashboard server (and bundled Harness if available)."""
+        if self.bundle_harness and self.harness is not None and self.harness.is_available():
+            try:
+                self.harness.start()
+            except Exception as exc:
+                self.logger.warning('Could not start local Personal Agent Harness: %s', exc)
         if self.is_server_running():
             return self.process
         cmd = self.server_command()
@@ -247,12 +280,10 @@ class TrayController:
         return self.process
 
     def stop_server(self, timeout: float = 5.0) -> None:
-        """Stop the tracked server subprocess cleanly, escalating to kill if needed."""
+        """Stop the tracked server subprocess and managed Harness cleanly."""
         proc = self.process
-        if proc is None:
-            return
         try:
-            if proc.poll() is None:
+            if proc is not None and proc.poll() is None:
                 self.logger.info('Stopping server process (pid=%s)', getattr(proc, 'pid', None))
                 proc.terminate()
                 try:
@@ -263,6 +294,11 @@ class TrayController:
                     proc.wait(timeout=2.0)
         finally:
             self.process = None
+            if self.harness is not None:
+                try:
+                    self.harness.stop(timeout=timeout)
+                except Exception as exc:
+                    self.logger.warning('Error stopping local Harness: %s', exc)
 
     def restart_server(self):
         """Restart the managed dashboard server subprocess."""
@@ -291,8 +327,12 @@ class TrayController:
         return f'{base}/#{cleaned}'
 
     def initial_url(self) -> str:
-        """Open #setup on first launch when no approved devices exist, otherwise home."""
+        """Open #chatgpt when Harness is bundled/linked on first launch, otherwise #setup."""
         if not self.has_approved_devices():
+            if self.bundle_harness and self.harness is not None and (
+                self.harness.is_available() or self.harness.credentials_path.is_file()
+            ):
+                return self.dashboard_url('chatgpt')
             return self.dashboard_url('setup')
         return self.dashboard_url()
 
@@ -330,6 +370,13 @@ class TrayController:
                 'label': 'Open AetherDeck',
                 'action': 'open_url',
                 'section': '',
+            },
+            {
+                'id': 1007,
+                'key': 'chatgpt_signin',
+                'label': 'Sign in with ChatGPT',
+                'action': 'open_url',
+                'section': 'chatgpt',
             },
             {
                 'id': 1002,

@@ -1,5 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PyInstaller onedir specification for AetherDeck (Windows)."""
+import os
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_submodules
@@ -14,7 +15,17 @@ datas = [
     (str(PROJECT_ROOT / 'backend' / 'agent' / 'jarvis_intro.txt'), 'backend/agent'),
     (str(PROJECT_ROOT / 'scripts' / 'setup-https.ps1'), 'scripts'),
     (str(PROJECT_ROOT / 'scripts' / 'run-server.py'), 'scripts'),
+    (str(PROJECT_ROOT / 'scripts' / 'unified_launcher.py'), 'scripts'),
 ]
+
+harness_env = os.environ.get('AETHERDECK_HARNESS_ROOT', '').strip()
+if harness_env:
+    harness_root = Path(harness_env).resolve()
+    harness_src = harness_root / 'backend' / 'src'
+    harness_dist = harness_root / 'frontend' / 'dist'
+    if (harness_src / 'harness').is_dir() and harness_dist.is_dir():
+        datas.append((str(harness_src), 'harness/backend/src'))
+        datas.append((str(harness_dist), 'harness/frontend/dist'))
 
 hiddenimports = sorted(
     set(
@@ -52,6 +63,8 @@ hiddenimports = sorted(
             'PIL.Image',
             'PIL.ImageDraw',
             'PIL.IcoImagePlugin',
+            'personal_harness_client',
+            'scripts.unified_launcher',
             'tzdata',
         ]
         + collect_submodules('backend')

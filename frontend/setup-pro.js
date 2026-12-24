@@ -2,6 +2,7 @@
 // Strict CSP: no inline styles, no inline event handlers, zero secrets in localStorage.
 let setupStatusData = null;
 let licenseStatusData = null;
+let setupChatGptData = null;
 let setupProLoading = false;
 let setupProBusy = false;
 let setupProMessage = '';
@@ -15,6 +16,7 @@ function resetSetupPro() {
   setupProTimer = null;
   setupStatusData = null;
   licenseStatusData = null;
+  setupChatGptData = null;
   setupProLoading = false;
   setupProBusy = false;
   setupProMessage = '';
@@ -208,6 +210,43 @@ function renderLicenseCard(license, isOwner) {
   </article>`;
 }
 
+function renderChatGptShortcutCard(cgStatus) {
+  let badgeClass = '';
+  let badgeText = 'Setup Needed';
+  let summary = 'Connect your ChatGPT subscription in one step to power Jarvis and your local AI workspace.';
+  if (cgStatus) {
+    if (!cgStatus.harnessLinked) {
+      badgeClass = 'is-pending';
+      badgeText = 'Link Needed';
+      summary = 'The local AI engine is not linked yet. Open this screen for setup status and options.';
+    } else if (!cgStatus.harnessReachable) {
+      badgeClass = 'is-pending';
+      badgeText = 'Starting…';
+      summary = 'Local Personal Agent Harness is offline or still starting up.';
+    } else if (cgStatus.chatgpt?.pending === true) {
+      badgeClass = 'is-pending';
+      badgeText = 'Waiting for Sign-In';
+      summary = 'Finish entering your device code on OpenAI to complete sign-in.';
+    } else if (cgStatus.chatgpt?.connected === true) {
+      const count = Number(cgStatus.chatgpt.count) || 0;
+      badgeClass = 'is-done';
+      badgeText = count > 0 ? `Connected · ${count} models` : 'Connected';
+      summary = 'Your ChatGPT account is connected and ready for Jarvis.';
+    }
+  }
+  return `<article class="setup-glass-card setup-chatgpt-shortcut">
+    <div class="setup-chatgpt-copy">
+      <span class="setup-kicker">AI ENGINE · OPENAI ACCOUNT</span>
+      <h2>Connect ChatGPT (AI Engine)</h2>
+      <p>${escapeHtml(summary)}</p>
+    </div>
+    <div class="setup-chatgpt-right">
+      <span class="setup-badge ${badgeClass}">${escapeHtml(badgeText)}</span>
+      <button type="button" class="setup-btn setup-btn-primary" data-go="chatgpt">${cgStatus?.chatgpt?.connected ? 'Manage ChatGPT' : 'Sign in with ChatGPT'}</button>
+    </div>
+  </article>`;
+}
+
 function renderSetupProBody() {
   const isOwner = Boolean(state.auth?.owner);
   if (!state.paired) {
@@ -223,7 +262,8 @@ function renderSetupProBody() {
   if (!setupStatusData && !licenseStatusData && setupProLoading) {
     return `<article class="setup-glass-card"><p class="section-note">Loading setup status and QR codes…</p></article>`;
   }
-  return `${setupStatusData ? renderChecklistCard(setupStatusData) : ''}
+  return `${renderChatGptShortcutCard(setupChatGptData)}
+    ${setupStatusData ? renderChecklistCard(setupStatusData) : ''}
     ${setupStatusData ? renderQrCards(setupStatusData) : ''}
     ${licenseStatusData ? renderLicenseCard(licenseStatusData, true) : ''}`;
 }
@@ -251,13 +291,15 @@ async function refreshSetupPro(silent = false) {
   }
   try {
     const isOwner = Boolean(state.auth?.owner);
-    const [lic, setup] = await Promise.all([
+    const [lic, setup, chatgpt] = await Promise.all([
       api('/api/license'),
       isOwner ? api('/api/setup/status') : Promise.resolve(null),
+      isOwner ? api('/api/setup/chatgpt').catch(() => null) : Promise.resolve(null),
     ]);
     if (!state.paired || epoch !== setupProEpoch || state.page !== 'setup') return;
     licenseStatusData = lic;
     setupStatusData = setup;
+    setupChatGptData = chatgpt;
   } catch (error) {
     if (epoch === setupProEpoch && !silent) {
       setupProError = true;

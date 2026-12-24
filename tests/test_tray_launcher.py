@@ -85,6 +85,7 @@ def test_server_start_stop_restart_respects_flags(tmp_path):
         setup_port=19000,
         no_jarvis=True,
         no_assistant=True,
+        bundle_harness=False,
         python_executable='C:/Python/pythonw.exe',
         popen=popen,
     )
@@ -139,15 +140,22 @@ def test_stop_server_escalates_to_kill_on_timeout(tmp_path):
 
 
 def test_dashboard_url_and_first_launch_setup_detection(tmp_path):
-    controller = TrayController(root=tmp_path, port=18765)
+    controller = TrayController(root=tmp_path, port=18765, bundle_harness=False)
     assert controller.dashboard_url() == 'https://localhost:18765'
     assert controller.dashboard_url('') == 'https://localhost:18765'
     assert controller.dashboard_url('setup') == 'https://localhost:18765/#setup'
+    assert controller.dashboard_url('chatgpt') == 'https://localhost:18765/#chatgpt'
     assert controller.dashboard_url('#devices') == 'https://localhost:18765/#devices'
 
-    # No devices.sqlite3 yet -> first launch opens #setup
+    # No Harness bundled/linked and no devices -> opens #setup
     assert controller.has_approved_devices() is False
     assert controller.initial_url() == 'https://localhost:18765/#setup'
+
+    # Harness bundled/linked and no approved devices -> opens #chatgpt
+    fake_harness = tmp_path / 'harness'
+    (fake_harness / 'backend' / 'src' / 'harness').mkdir(parents=True, exist_ok=True)
+    controller_with_harness = TrayController(root=tmp_path, port=18765, bundle_harness=True, harness_root=fake_harness)
+    assert controller_with_harness.initial_url() == 'https://localhost:18765/#chatgpt'
 
     # Create devices.sqlite3 with an active approved device -> opens base URL
     db_path = tmp_path / '.state' / 'private' / 'devices.sqlite3'
@@ -170,6 +178,7 @@ def test_dashboard_url_and_first_launch_setup_detection(tmp_path):
 
     assert controller.has_approved_devices() is True
     assert controller.initial_url() == 'https://localhost:18765'
+    assert controller_with_harness.initial_url() == 'https://localhost:18765'
 
 
 def test_menu_items_and_actions(tmp_path):
@@ -178,6 +187,8 @@ def test_menu_items_and_actions(tmp_path):
     proc1 = _make_fake_process(pid=1)
     proc2 = _make_fake_process(pid=2)
     popen = MagicMock(side_effect=[proc1, proc2])
+    harness_mgr = MagicMock()
+    harness_mgr.is_available.return_value = True
 
     controller = TrayController(
         root=tmp_path,
@@ -185,6 +196,7 @@ def test_menu_items_and_actions(tmp_path):
         popen=popen,
         browser_opener=opened_urls.append,
         folder_opener=opened_folders.append,
+        harness_manager=harness_mgr,
     )
 
     items = controller.menu_items()
@@ -192,6 +204,7 @@ def test_menu_items_and_actions(tmp_path):
     labels = [item['label'] for item in non_sep]
     assert labels == [
         'Open AetherDeck',
+        'Sign in with ChatGPT',
         'Pair a Tablet / QR Setup',
         'Device Access',
         'Restart Server',
@@ -201,14 +214,17 @@ def test_menu_items_and_actions(tmp_path):
 
     by_key = {item['key']: item for item in non_sep}
     assert by_key['open_home']['section'] == ''
+    assert by_key['chatgpt_signin']['section'] == 'chatgpt'
     assert by_key['pair_tablet']['section'] == 'setup'
     assert by_key['device_access']['section'] == 'devices'
 
     controller.execute_menu_action(by_key['open_home']['id'])
+    controller.execute_menu_action(by_key['chatgpt_signin']['id'])
     controller.execute_menu_action(by_key['pair_tablet']['id'])
     controller.execute_menu_action(by_key['device_access']['id'])
     assert opened_urls == [
         'https://localhost:18761',
+        'https://localhost:18761/#chatgpt',
         'https://localhost:18761/#setup',
         'https://localhost:18761/#devices',
     ]
@@ -217,8 +233,10 @@ def test_menu_items_and_actions(tmp_path):
     assert opened_folders == [str((tmp_path / '.state' / 'private').resolve())]
 
     controller.start_server()
+    assert harness_mgr.start.called
     controller.execute_menu_action(by_key['restart_server']['id'])
     assert controller.process is proc2
+    assert harness_mgr.stop.called
 
     action = controller.execute_menu_action(by_key['quit']['id'])
     assert action == 'quit'
