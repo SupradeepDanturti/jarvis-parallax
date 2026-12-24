@@ -12,6 +12,7 @@
 [CmdletBinding()]
 param(
     [switch]$SkipInno,
+    [string]$HarnessRoot = $env:AETHERDECK_HARNESS_ROOT,
     [string]$SignCertThumbprint = $(if ($env:AETHERDECK_SIGN_CERT) { $env:AETHERDECK_SIGN_CERT } else { $env:PARALLAX_SIGN_CERT }),
     [string]$TimestampUrl = 'http://timestamp.digicert.com',
     [string]$Version = '1.0.0'
@@ -91,6 +92,24 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host '[2/5] Checking PyInstaller and preparing application icon...' -ForegroundColor Cyan
+if ($HarnessRoot) {
+    $resolvedHarness = (Resolve-Path -LiteralPath $HarnessRoot).Path
+    $harnessPkg = Join-Path $resolvedHarness 'backend\src\harness'
+    if (-not (Test-Path -LiteralPath $harnessPkg)) {
+        throw "HarnessRoot does not contain backend\src\harness: $resolvedHarness"
+    }
+    $harnessDist = Join-Path $resolvedHarness 'frontend\dist'
+    $harnessFrontend = Join-Path $resolvedHarness 'frontend'
+    if (-not (Test-Path -LiteralPath (Join-Path $harnessDist 'index.html'))) {
+        Write-Host "Building Harness frontend dist in $harnessFrontend ..." -ForegroundColor Cyan
+        & npm --prefix $harnessFrontend run build
+        if ($LASTEXITCODE -ne 0) {
+            throw "Harness frontend build failed (exit code $LASTEXITCODE)."
+        }
+    }
+    $env:AETHERDECK_HARNESS_ROOT = $resolvedHarness
+    Write-Host "Bundling Personal Agent Harness from: $resolvedHarness" -ForegroundColor Cyan
+}
 & $venvPython -m PyInstaller --version | Out-Null
 if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller is not installed in .venv. Install it with: .\.venv\Scripts\python.exe -m pip install pyinstaller"

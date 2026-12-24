@@ -1,0 +1,132 @@
+name: Build & Release Unified AetherDeck Installer
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Installer version string (e.g. 1.0.0)'
+        required: false
+        default: '1.0.0'
+      harness_ref:
+        description: 'Branch or tag of personal-agent-harness to bundle'
+        required: false
+        default: 'main'
+
+permissions:
+  contents: write
+
+jobs:
+  build-installer:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout AetherDeck (jarvis-parallax)
+        uses: actions/checkout@v4
+        with:
+          path: jarvis-parallax
+
+      - name: Checkout Personal Agent Harness (optional bundled AI engine)
+        id: harness
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: SupradeepDanturti/personal-agent-harness
+          ref: ${{ inputs.harness_ref || 'main' }}
+          path: personal-agent-harness
+          token: ${{ secrets.HARNESS_REPO_TOKEN || github.token }}
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Resolve build version
+        id: meta
+        run: |
+          if ("${{ github.ref }}" -like "refs/tags/v*") {
+            $ver = "${{ github.ref_name }}".TrimStart('v')
+          } elseif ("${{ inputs.version }}") {
+            $ver = "${{ inputs.version }}"
+          } else {
+            $ver = "1.0.0"
+          }
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Building AetherDeckSetup.exe version $ver"
+
+      - name: Create Python virtual environment and install dependencies
+        working-directory: jarvis-parallax
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install --upgrade pip
+          .\.venv\Scripts\python.exe -m pip install -r requirements.txt -r requirements-dev.txt pyinstaller
+
+      - name: Build Personal Agent Harness frontend dist (if checked out)
+        if: steps.harness.outcome == 'success'
+        run: |
+          $frontendDir = Join-Path $PWD 'personal-agent-harness\frontend'
+          if (Test-Path -LiteralPath (Join-Path $frontendDir 'package.json')) {
+            if (Test-Path -LiteralPath (Join-Path $frontendDir 'package-lock.json')) {
+              npm --prefix $frontendDir ci
+            } else {
+              npm --prefix $frontendDir install
+            }
+            npm --prefix $frontendDir run build
+          }
+
+      - name: Install Inno Setup 6
+        run: choco install innosetup -y --no-progress
+
+      - name: Build unified AetherDeckSetup.exe
+        working-directory: jarvis-parallax
+        run: |
+          $harnessDir = Join-Path (Split-Path -Parent $PWD) 'personal-agent-harness'
+          $params = @{
+            Version = '${{ steps.meta.outputs.version }}'
+          }
+          if (Test-Path -LiteralPath (Join-Path $harnessDir 'backend\src\harness')) {
+            Write-Host "Bundling Personal Agent Harness from $harnessDir"
+            $params['HarnessRoot'] = $harnessDir
+          } else {
+            Write-Warning 'Personal Agent Harness checkout unavailable; building AetherDeck installer without bundled Harness.'
+          }
+          .\scripts\build-installer.ps1 @params
+
+      - name: Print SHA-256 checksum
+        id: hash
+        working-directory: jarvis-parallax
+        run: |
+          $setupExe = 'dist\installer\AetherDeckSetup.exe'
+          $sha = (Get-FileHash -LiteralPath $setupExe -Algorithm SHA256).Hash
+          Write-Host "AetherDeckSetup.exe SHA-256: $sha"
+          "$sha  AetherDeckSetup.exe" | Out-File -FilePath 'dist\installer\AetherDeckSetup.exe.sha256' -Encoding ascii
+          "sha256=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "### AetherDeckSetup.exe (${{ steps.meta.outputs.version }})" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "- SHA-256: ``$sha``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Upload AetherDeckSetup.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AetherDeckSetup-windows-x64
+          path: |
+            jarvis-parallax/dist/installer/AetherDeckSetup.exe
+            jarvis-parallax/dist/installer/AetherDeckSetup.exe.sha256
+          if-no-files-found: error
+
+      - name: Attach installer to GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            jarvis-parallax/dist/installer/AetherDeckSetup.exe
+            jarvis-parallax/dist/installer/AetherDeckSetup.exe.sha256
+          generate_release_notes: true

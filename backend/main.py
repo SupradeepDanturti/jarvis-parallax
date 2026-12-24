@@ -39,6 +39,7 @@ from .agent.routes import assistant_router
 from .agent.chat import ChatService, chat_router
 from .agent.artifacts import ArtifactStore, artifacts_router
 from .agent.approvals_bridge import ApprovalsBridge, approvals_bridge_router
+from .agent.chatgpt_signin import ChatGptSignInBridge, chatgpt_signin_router
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -185,6 +186,7 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     obs = ObsController(obs_path if obs_path is not None else (None if pairing_code else state_dir / 'obs.json'))
     macros = MacroStore(macros_path if macros_path is not None else (None if pairing_code else state_dir / 'macros.json'))
     approvals_bridge = ApprovalsBridge(chat)
+    chatgpt_signin = ChatGptSignInBridge(chat)
     licensing = LicenseStore(license_path if license_path is not None else (None if pairing_code else state_dir / 'license.json'))
 
     @asynccontextmanager
@@ -236,6 +238,8 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
             return JSONResponse({'detail': 'Check the assistant entry and try again.'}, status_code=422)
         if request.url.path.startswith('/api/security/pin'):
             return JSONResponse({'detail': 'PIN must be 4 to 8 digits.'}, status_code=422)
+        if request.url.path.startswith('/api/setup/opencode'):
+            return JSONResponse({'detail': 'Check the OpenCode API key entry and try again.'}, status_code=422)
         return await request_validation_exception_handler(request, error)
     app.state.pairing = pairing
     app.state.telemetry = telemetry
@@ -257,6 +261,7 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     app.state.obs = obs
     app.state.macros = macros
     app.state.approvals_bridge = approvals_bridge
+    app.state.chatgpt_signin = chatgpt_signin
     app.state.licensing = licensing
 
     def local(request):
@@ -290,6 +295,7 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     app.include_router(obs_router(obs, authenticate, owner, devices=devices, pin_store=pin_store))
     app.include_router(macro_router(macros, registry, obs, authenticate, owner, devices=devices, pin_store=pin_store))
     app.include_router(approvals_bridge_router(approvals_bridge, authenticate, devices=devices, pin_store=pin_store))
+    app.include_router(chatgpt_signin_router(chatgpt_signin, owner))
     app.include_router(license_router(licensing, authenticate, owner))
     app.include_router(setup_router(state_dir, devices, voice, assistant, licensing, owner))
 
