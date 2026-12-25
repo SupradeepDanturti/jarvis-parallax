@@ -1,9 +1,12 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
+import json
 import os
 from pathlib import Path
 import secrets
+import threading
+import time
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, WebSocket, WebSocketDisconnect
@@ -159,8 +162,11 @@ class WidgetSearch(BaseModel):
 
 
 def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=None, alarm_path=None, apps_path=None,
-               obs_path=None, macros_path=None, pin_path=None, license_path=None, start_jarvis=False, start_assistant=False):
+               obs_path=None, macros_path=None, pin_path=None, license_path=None, launch_grant_path=None,
+               start_jarvis=False, start_assistant=False):
     state_dir = ROOT / '.state/private'
+    grant_path = Path(launch_grant_path) if launch_grant_path is not None else (None if pairing_code else state_dir / 'launch-grant.json')
+    grant_lock = threading.Lock()
     code = pairing_code or secrets.token_hex(4).upper()
     pairing = Pairing(code)
     devices = DeviceStore(device_db or (':memory:' if pairing_code else state_dir / 'devices.sqlite3'))
@@ -335,12 +341,38 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     def health():
         return {"ok": True, "version": "0.2.0"}
 
+    def _has_valid_launch_grant() -> bool:
+        if grant_path is None or not grant_path.is_file():
+            return False
+        try:
+            data = json.loads(grant_path.read_text(encoding='utf-8'))
+            return isinstance(data, dict) and isinstance(data.get('expires'), (int, float)) and data['expires'] > time.time()
+        except (OSError, ValueError):
+            return False
+
+    def _consume_launch_grant() -> bool:
+        with grant_lock:
+            if grant_path is None or not grant_path.is_file():
+                return False
+            valid = False
+            try:
+                data = json.loads(grant_path.read_text(encoding='utf-8'))
+                valid = isinstance(data, dict) and isinstance(data.get('expires'), (int, float)) and data['expires'] > time.time()
+            except (OSError, ValueError):
+                valid = False
+            grant_path.unlink(missing_ok=True)
+            return valid
+
     @app.get('/api/auth')
     def auth_status(request: Request):
         transport(request)
         device = devices.lookup(request.cookies.get(COOKIE))
-        return {'local': local(request), 'device': device,
-                'owner': bool(local(request) and device and device['status'] == 'approved' and device['role'] == 'owner')}
+        return {
+            'local': local(request),
+            'device': device,
+            'owner': bool(local(request) and device and device['status'] == 'approved' and device['role'] == 'owner'),
+            'canAutoPair': bool(local(request) and _has_valid_launch_grant()),
+        }
 
     @app.post("/api/pair", dependencies=[Depends(require_origin)])
     def pair(body: PairRequest, request: Request, response: Response):
@@ -349,6 +381,19 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
         pairing.verify(body.code, address)
         token, device = devices.create(body.name.strip() or 'My browser', address, owner=local(request))
         cookie(response, request, token, DEVICE_TTL if local(request) else PENDING_TTL)
+        response.delete_cookie('g16_session')
+        return {'ok': True, 'device': device}
+
+    @app.post("/api/pair/local-launch", dependencies=[Depends(require_origin)])
+    def pair_local_launch(request: Request, response: Response):
+        transport(request)
+        if not local(request):
+            raise HTTPException(403, 'Local launch pairing is only available on this PC.')
+        if not _consume_launch_grant():
+            raise HTTPException(401, 'Launch pairing expired. Enter your setup code or relaunch AetherDeck.')
+        address = request.client.host if request.client else 'unknown'
+        token, device = devices.create('Windows PC browser', address, owner=True)
+        cookie(response, request, token, DEVICE_TTL)
         response.delete_cookie('g16_session')
         return {'ok': True, 'device': device}
 

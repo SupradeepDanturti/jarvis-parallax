@@ -1,4 +1,5 @@
 """Resolve writable app and read-only resource roots for source and PyInstaller builds."""
+import os
 from pathlib import Path
 import sys
 
@@ -6,7 +7,16 @@ import sys
 def app_root() -> Path:
     """Writable application folder that owns .state/private."""
     if getattr(sys, 'frozen', False):
-        return Path(sys.executable).resolve().parent
+        override = os.environ.get('AETHERDECK_DATA_DIR', '').strip()
+        if override:
+            return Path(override).resolve()
+        exe_dir = Path(sys.executable).resolve().parent
+        if (exe_dir / '.state').is_dir():
+            return exe_dir
+        local_app_data = os.environ.get('LOCALAPPDATA', '').strip()
+        if local_app_data:
+            return (Path(local_app_data) / 'AetherDeck').resolve()
+        return exe_dir
     return Path(__file__).resolve().parents[1]
 
 

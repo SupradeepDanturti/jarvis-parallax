@@ -7,7 +7,7 @@
 #define MyAppPublisher "Supradeep Danturti"
 #define MyAppURL "https://supradeep.dev"
 #define MyAppExeName "AetherDeck.exe"
-#define MyDistDir "..\dist\AetherDeck"
+#define MyDistDir "..\dist"
 
 [Setup]
 AppId={{8E9B3C42-7A41-4F6B-9E38-2C41F9A71B20}
@@ -42,7 +42,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "autostart"; Description: "Start {#MyAppName} when signing into Windows"; GroupDescription: "Windows Startup:"; Flags: checkedonce
 
 [Files]
-Source: "{#MyDistDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#MyDistDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"

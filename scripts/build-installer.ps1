@@ -11,6 +11,7 @@
 #>
 [CmdletBinding()]
 param(
+    [switch]$WithInstaller,
     [switch]$SkipInno,
     [string]$HarnessRoot = $env:AETHERDECK_HARNESS_ROOT,
     [string]$SignCertThumbprint = $(if ($env:AETHERDECK_SIGN_CERT) { $env:AETHERDECK_SIGN_CERT } else { $env:PARALLAX_SIGN_CERT }),
@@ -26,7 +27,7 @@ Set-Location -LiteralPath $projectRoot
 $venvPython = Join-Path $projectRoot '.venv\Scripts\python.exe'
 $specFile = Join-Path $projectRoot 'installer\jarvis-parallax.spec'
 $issFile = Join-Path $projectRoot 'installer\jarvis-parallax.iss'
-$distExe = Join-Path $projectRoot 'dist\AetherDeck\AetherDeck.exe'
+$distExe = Join-Path $projectRoot 'dist\AetherDeck.exe'
 $setupExe = Join-Path $projectRoot 'dist\installer\AetherDeckSetup.exe'
 
 function Resolve-SignTool {
@@ -119,7 +120,7 @@ if ($LASTEXITCODE -ne 0) {
     throw 'Failed to generate aetherdeck.ico.'
 }
 
-Write-Host '[3/5] Building PyInstaller onedir bundle...' -ForegroundColor Cyan
+Write-Host '[3/5] Building single-file AetherDeck.exe...' -ForegroundColor Cyan
 & $venvPython -m PyInstaller --noconfirm --clean $specFile
 if ($LASTEXITCODE -ne 0) {
     throw "PyInstaller build failed (exit code $LASTEXITCODE)."
@@ -134,7 +135,7 @@ if ($SignCertThumbprint) {
 
 $artifacts = @($distExe)
 
-if (-not $SkipInno) {
+if ($WithInstaller -and -not $SkipInno) {
     Write-Host '[4/5] Building Inno Setup installer...' -ForegroundColor Cyan
     $iscc = Resolve-Iscc
     if (-not $iscc) {

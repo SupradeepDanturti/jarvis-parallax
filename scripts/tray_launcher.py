@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import ctypes
 from ctypes import wintypes
+import json
 import logging
 from logging.handlers import RotatingFileHandler
 import os
@@ -59,9 +60,14 @@ SW_HIDE = 0
 
 
 def default_project_root() -> Path:
-    """Resolve the application root for both source runs and frozen builds."""
+    """Resolve the writable application root for both source runs and frozen builds."""
     if getattr(sys, 'frozen', False):
-        return Path(sys.executable).resolve().parent
+        try:
+            from backend.paths import app_root
+
+            return app_root()
+        except Exception:
+            return Path(sys.executable).resolve().parent
     return Path(__file__).resolve().parents[1]
 
 
@@ -264,8 +270,12 @@ class TrayController:
         if self.is_server_running():
             return self.process
         cmd = self.server_command()
+        self.root.mkdir(parents=True, exist_ok=True)
+        env = dict(os.environ)
+        env['AETHERDECK_HARNESS_PORT'] = str(self.harness.port if self.harness is not None else DEFAULT_HARNESS_PORT)
         kwargs: dict = {
             'cwd': str(self.root),
+            'env': env,
             'shell': False,
         }
         if os.name == 'nt' and hasattr(subprocess, 'CREATE_NO_WINDOW'):
@@ -331,8 +341,18 @@ class TrayController:
             return self.dashboard_url('setup')
         return self.dashboard_url()
 
+    def arm_local_launch_grant(self, ttl_seconds: float = 120.0) -> Path:
+        """Create a short-lived, single-use localhost launch grant for zero-code PC pairing."""
+        self.private_dir.mkdir(parents=True, exist_ok=True)
+        target = self.private_dir / 'launch-grant.json'
+        temp = target.with_suffix('.tmp')
+        temp.write_text(json.dumps({'expires': time.time() + float(ttl_seconds)}), encoding='utf-8')
+        temp.replace(target)
+        return target
+
     def open_dashboard(self, section: str = '') -> str:
         """Open the dashboard in the user's default browser and return the URL."""
+        self.arm_local_launch_grant()
         url = self.dashboard_url(section)
         self._browser_opener(url)
         return url
@@ -710,6 +730,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description='AetherDeck Windows System Tray launcher.')
     parser.add_argument('--port', type=int, default=DEFAULT_PORT)
     parser.add_argument('--setup-port', type=int, default=DEFAULT_SETUP_PORT)
+    parser.add_argument('--harness-port', type=int, default=DEFAULT_HARNESS_PORT, help=argparse.SUPPRESS)
     parser.add_argument('--no-jarvis', action='store_true', help='Start with microphone listening off.')
     parser.add_argument('--no-assistant', action='store_true', help='Start with personal account access off.')
     parser.add_argument('--no-browser', action='store_true', help='Do not open the dashboard browser window on launch.')
@@ -806,6 +827,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error('Port must be between 1024 and 65535.')
     if not 1024 <= args.setup_port <= 65535 or args.setup_port == args.port:
         parser.error('Setup port must be between 1024 and 65535 and different from --port.')
+    if not 1024 <= args.harness_port <= 65535:
+        parser.error('Harness port must be between 1024 and 65535.')
 
     if args.serve:
         _run_embedded_server(args)
@@ -823,6 +846,7 @@ def main(argv: list[str] | None = None) -> int:
         root=root,
         port=args.port,
         setup_port=args.setup_port,
+        harness_port=args.harness_port,
         no_jarvis=args.no_jarvis,
         no_assistant=args.no_assistant,
         logger=logger,
@@ -835,6 +859,7 @@ def main(argv: list[str] | None = None) -> int:
     controller.wait_for_server(timeout=12.0)
 
     if not args.no_browser:
+        controller.arm_local_launch_grant()
         url = controller.initial_url()
         logger.info('Opening initial dashboard URL: %s', url)
         controller._browser_opener(url)

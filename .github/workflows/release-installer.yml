@@ -83,10 +83,7 @@ jobs:
             npm --prefix $frontendDir run build
           }
 
-      - name: Install Inno Setup 6
-        run: choco install innosetup -y --no-progress
-
-      - name: Build unified AetherDeckSetup.exe
+      - name: Build single-file AetherDeck.exe
         working-directory: jarvis-parallax
         run: |
           $harnessDir = Join-Path (Split-Path -Parent $PWD) 'personal-agent-harness'
@@ -97,7 +94,7 @@ jobs:
             Write-Host "Bundling Personal Agent Harness from $harnessDir"
             $params['HarnessRoot'] = $harnessDir
           } else {
-            Write-Warning 'Personal Agent Harness checkout unavailable; building AetherDeck installer without bundled Harness.'
+            Write-Warning 'Personal Agent Harness checkout unavailable; building AetherDeck.exe without bundled Harness.'
           }
           .\scripts\build-installer.ps1 @params
 
@@ -105,28 +102,28 @@ jobs:
         id: hash
         working-directory: jarvis-parallax
         run: |
-          $setupExe = 'dist\installer\AetherDeckSetup.exe'
-          $sha = (Get-FileHash -LiteralPath $setupExe -Algorithm SHA256).Hash
-          Write-Host "AetherDeckSetup.exe SHA-256: $sha"
-          "$sha  AetherDeckSetup.exe" | Out-File -FilePath 'dist\installer\AetherDeckSetup.exe.sha256' -Encoding ascii
+          $exePath = 'dist\AetherDeck.exe'
+          $sha = (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash
+          Write-Host "AetherDeck.exe SHA-256: $sha"
+          "$sha  AetherDeck.exe" | Out-File -FilePath 'dist\AetherDeck.exe.sha256' -Encoding ascii
           "sha256=$sha" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          "### AetherDeckSetup.exe (${{ steps.meta.outputs.version }})" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          "### AetherDeck.exe (${{ steps.meta.outputs.version }})" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           "- SHA-256: ``$sha``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
 
-      - name: Upload AetherDeckSetup.exe artifact
+      - name: Upload AetherDeck.exe artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AetherDeckSetup-windows-x64
+          name: AetherDeck-windows-x64
           path: |
-            jarvis-parallax/dist/installer/AetherDeckSetup.exe
-            jarvis-parallax/dist/installer/AetherDeckSetup.exe.sha256
+            jarvis-parallax/dist/AetherDeck.exe
+            jarvis-parallax/dist/AetherDeck.exe.sha256
           if-no-files-found: error
 
-      - name: Attach installer to GitHub Release (tags only)
+      - name: Attach AetherDeck.exe to GitHub Release (tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            jarvis-parallax/dist/installer/AetherDeckSetup.exe
-            jarvis-parallax/dist/installer/AetherDeckSetup.exe.sha256
+            jarvis-parallax/dist/AetherDeck.exe
+            jarvis-parallax/dist/AetherDeck.exe.sha256
           generate_release_notes: true
