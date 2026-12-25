@@ -201,3 +201,51 @@ def test_dashboard_workspace_respects_harness_port_env(tmp_path, monkeypatch):
     monkeypatch.setenv('AETHERDECK_HARNESS_PORT', '19789')
     client = dashboard.workspace(tmp_path)
     assert client._options['base_url'] == 'http://127.0.0.1:19789'
+
+
+def test_open_app_window_launches_chromeless_app_with_spki_pins(tmp_path):
+    from scripts.tray_launcher import open_app_window
+
+    tls_dir = tmp_path / 'tls'
+    tls.ensure_tls(tls_dir, addresses=[])
+    popen = MagicMock()
+    fallback = MagicMock()
+
+    open_app_window(
+        'https://localhost:18761/#chatgpt',
+        profile_dir=tmp_path / 'profile',
+        tls_dir=tls_dir,
+        popen=popen,
+        fallback=fallback,
+        runtime_detector=lambda: 'C:/Edge/msedge.exe',
+    )
+
+    fallback.assert_not_called()
+    popen.assert_called_once()
+    cmd = popen.call_args.args[0]
+    assert popen.call_args.kwargs['shell'] is False
+    assert cmd[0] == 'C:/Edge/msedge.exe'
+    assert '--app=https://localhost:18761/#chatgpt' in cmd
+    assert f'--user-data-dir={tmp_path / "profile"}' in cmd
+    assert '--window-size=1280,820' in cmd
+    pin_args = [arg for arg in cmd if arg.startswith('--ignore-certificate-errors-spki-list=')]
+    assert len(pin_args) == 1
+    pins = pin_args[0].split('=', 1)[1].split(',')
+    assert len(pins) == 2 and all(len(p) == 44 for p in pins)
+
+
+def test_open_app_window_falls_back_when_no_runtime(tmp_path):
+    from scripts.tray_launcher import open_app_window
+
+    popen = MagicMock()
+    fallback = MagicMock()
+    result = open_app_window(
+        'https://localhost:18761/#chatgpt',
+        profile_dir=tmp_path / 'profile',
+        popen=popen,
+        fallback=fallback,
+        runtime_detector=lambda: None,
+    )
+    assert result is None
+    popen.assert_not_called()
+    fallback.assert_called_once_with('https://localhost:18761/#chatgpt')

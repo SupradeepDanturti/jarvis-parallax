@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import ctypes
 from ctypes import wintypes
+import hashlib
 import json
 import logging
 from logging.handlers import RotatingFileHandler
@@ -95,6 +97,89 @@ def resolve_python_executable(explicit: str | Path | None = None) -> str:
     return str(current)
 
 
+def _cert_spki_pins(tls_dir: Path | None) -> list[str]:
+    """Compute base64 SHA-256 SPKI pins for the local CA and server PEM certificates."""
+    if tls_dir is None:
+        return []
+    try:
+        from cryptography import x509
+        from cryptography.hazmat.primitives import serialization
+    except Exception:
+        return []
+
+    pins: list[str] = []
+    for name in ('ca.pem', 'server.pem'):
+        pem_path = Path(tls_dir) / name
+        if not pem_path.is_file():
+            continue
+        try:
+            cert = x509.load_pem_x509_certificate(pem_path.read_bytes())
+            spki = cert.public_key().public_bytes(
+                serialization.Encoding.DER,
+                serialization.PublicFormat.SubjectPublicKeyInfo,
+            )
+            pin = base64.b64encode(hashlib.sha256(spki).digest()).decode('ascii')
+            if pin not in pins:
+                pins.append(pin)
+        except (OSError, ValueError):
+            continue
+    return pins
+
+
+def _detect_app_runtime() -> str | None:
+    """Locate a Chromium-based desktop runtime on Windows (Edge first to leave user tabs alone)."""
+    if os.name != 'nt':
+        return None
+    roots = [
+        os.environ.get('PROGRAMFILES(X86)'),
+        os.environ.get('PROGRAMFILES'),
+        os.environ.get('LOCALAPPDATA'),
+    ]
+    rel_paths = (
+        Path('Microsoft') / 'Edge' / 'Application' / 'msedge.exe',
+        Path('BraveSoftware') / 'Brave-Browser' / 'Application' / 'brave.exe',
+        Path('Google') / 'Chrome' / 'Application' / 'chrome.exe',
+    )
+    for rel in rel_paths:
+        for base in roots:
+            if not base:
+                continue
+            candidate = Path(base) / rel
+            if candidate.is_file():
+                return str(candidate)
+    return None
+
+
+def open_app_window(
+    url: str,
+    *,
+    profile_dir: Path,
+    tls_dir: Path | None = None,
+    popen=subprocess.Popen,
+    fallback=webbrowser.open,
+    runtime_detector=None,
+):
+    """Open the local AetherDeck UI in a standalone chromeless app window."""
+    runtime = (runtime_detector or _detect_app_runtime)()
+    if not runtime:
+        fallback(url)
+        return None
+    profile_dir = Path(profile_dir)
+    profile_dir.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        runtime,
+        f'--app={url}',
+        f'--user-data-dir={profile_dir}',
+        '--window-size=1280,820',
+        '--no-first-run',
+        '--no-default-browser-check',
+    ]
+    pins = _cert_spki_pins(tls_dir)
+    if pins:
+        cmd.append(f'--ignore-certificate-errors-spki-list={",".join(pins)}')
+    return popen(cmd, shell=False)
+
+
 def generate_tray_icon(target_path: Path) -> Path | None:
     """Generate a crisp dark-obsidian + cyan/gold AetherDeck .ico using Pillow."""
     try:
@@ -138,7 +223,7 @@ class TrayController:
         popen=subprocess.Popen,
         runner=subprocess.run,
         https_bootstrapper=None,
-        browser_opener=webbrowser.open,
+        browser_opener=None,
         folder_opener=None,
         logger: logging.Logger | None = None,
     ):
@@ -153,7 +238,7 @@ class TrayController:
         self._popen = popen
         self._runner = runner
         self._https_bootstrapper = https_bootstrapper
-        self._browser_opener = browser_opener
+        self._browser_opener = browser_opener if browser_opener is not None else self._open_app_window
         self._folder_opener = folder_opener
         self.logger = logger or logging.getLogger('jarvis.tray')
         self.process: subprocess.Popen | None = None
@@ -350,8 +435,17 @@ class TrayController:
         temp.replace(target)
         return target
 
+    def _open_app_window(self, url: str):
+        return open_app_window(
+            url,
+            profile_dir=self.private_dir / 'app-window-profile',
+            tls_dir=self.tls_dir,
+            popen=self._popen,
+            fallback=webbrowser.open,
+        )
+
     def open_dashboard(self, section: str = '') -> str:
-        """Open the dashboard in the user's default browser and return the URL."""
+        """Open the dashboard in a standalone desktop app window and return the URL."""
         self.arm_local_launch_grant()
         url = self.dashboard_url(section)
         self._browser_opener(url)
@@ -366,7 +460,7 @@ class TrayController:
         elif os.name == 'nt' and hasattr(os, 'startfile'):
             os.startfile(str(target))
         else:
-            self._browser_opener(target.as_uri())
+            webbrowser.open(target.as_uri())
         return target
 
     def ensure_icon(self, path: Path | None = None) -> Path | None:
