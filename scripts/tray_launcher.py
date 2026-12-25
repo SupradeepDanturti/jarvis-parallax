@@ -127,18 +127,18 @@ def _cert_spki_pins(tls_dir: Path | None) -> list[str]:
 
 
 def _detect_app_runtime() -> str | None:
-    """Locate a Chromium-based desktop runtime on Windows (Edge first to leave user tabs alone)."""
+    """Locate a Chromium-based desktop runtime (prefer Brave, then Chrome, then Edge)."""
     if os.name != 'nt':
         return None
     roots = [
-        os.environ.get('PROGRAMFILES(X86)'),
         os.environ.get('PROGRAMFILES'),
+        os.environ.get('PROGRAMFILES(X86)'),
         os.environ.get('LOCALAPPDATA'),
     ]
     rel_paths = (
-        Path('Microsoft') / 'Edge' / 'Application' / 'msedge.exe',
         Path('BraveSoftware') / 'Brave-Browser' / 'Application' / 'brave.exe',
         Path('Google') / 'Chrome' / 'Application' / 'chrome.exe',
+        Path('Microsoft') / 'Edge' / 'Application' / 'msedge.exe',
     )
     for rel in rel_paths:
         for base in roots:
@@ -158,6 +158,7 @@ def open_app_window(
     popen=subprocess.Popen,
     fallback=webbrowser.open,
     runtime_detector=None,
+    ca_trusted_checker=None,
 ):
     """Open the local AetherDeck UI in a standalone chromeless app window."""
     runtime = (runtime_detector or _detect_app_runtime)()
@@ -174,9 +175,20 @@ def open_app_window(
         '--no-first-run',
         '--no-default-browser-check',
     ]
-    pins = _cert_spki_pins(tls_dir)
-    if pins:
-        cmd.append(f'--ignore-certificate-errors-spki-list={",".join(pins)}')
+    if tls_dir is not None:
+        checker = ca_trusted_checker
+        if checker is None:
+            try:
+                from backend.tls import is_ca_trusted
+
+                checker = is_ca_trusted
+            except Exception:
+                checker = lambda _path: False
+        cer_path = Path(tls_dir) / 'G16 Dashboard CA.cer'
+        if not checker(cer_path):
+            pins = _cert_spki_pins(tls_dir)
+            if pins:
+                cmd.append(f'--ignore-certificate-errors-spki-list={",".join(pins)}')
     return popen(cmd, shell=False)
 
 

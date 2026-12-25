@@ -200,6 +200,52 @@ def protect_private_directory(private_dir: Path, logger: logging.Logger | None =
     return True
 
 
+def is_ca_trusted(cer_path: Path) -> bool:
+    if os.name != 'nt':
+        return False
+    try:
+        der = Path(cer_path).read_bytes()
+    except OSError:
+        return False
+
+    sha1_bytes = hashlib.sha1(der).digest()
+    X509_ASN_ENCODING = 0x00000001
+    PKCS_7_ASN_ENCODING = 0x00010000
+    ENCODING = X509_ASN_ENCODING | PKCS_7_ASN_ENCODING
+    CERT_FIND_SHA1_HASH = 0x00010000
+
+    class CRYPT_HASH_BLOB(ctypes.Structure):
+        _fields_ = [('cbData', wintypes.DWORD), ('pbData', ctypes.POINTER(ctypes.c_ubyte))]
+
+    crypt32 = ctypes.WinDLL('crypt32', use_last_error=True)
+    crypt32.CertOpenSystemStoreW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    crypt32.CertOpenSystemStoreW.restype = ctypes.c_void_p
+    crypt32.CertCloseStore.argtypes = [ctypes.c_void_p, wintypes.DWORD]
+    crypt32.CertCloseStore.restype = wintypes.BOOL
+    crypt32.CertFindCertificateInStore.argtypes = [
+        ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, ctypes.c_void_p,
+    ]
+    crypt32.CertFindCertificateInStore.restype = ctypes.c_void_p
+    crypt32.CertFreeCertificateContext.argtypes = [ctypes.c_void_p]
+    crypt32.CertFreeCertificateContext.restype = wintypes.BOOL
+
+    store = crypt32.CertOpenSystemStoreW(None, 'ROOT')
+    if not store:
+        return False
+    try:
+        hash_buf = (ctypes.c_ubyte * len(sha1_bytes)).from_buffer_copy(sha1_bytes)
+        blob = CRYPT_HASH_BLOB(len(sha1_bytes), hash_buf)
+        existing = crypt32.CertFindCertificateInStore(
+            store, ENCODING, 0, CERT_FIND_SHA1_HASH, ctypes.byref(blob), None,
+        )
+        if existing:
+            crypt32.CertFreeCertificateContext(existing)
+            return True
+        return False
+    finally:
+        crypt32.CertCloseStore(store, 0)
+
+
 def trust_ca_certificate(cer_path: Path, logger: logging.Logger | None = None) -> bool:
     if os.name != 'nt':
         return False

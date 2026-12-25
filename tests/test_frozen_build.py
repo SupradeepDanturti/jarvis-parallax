@@ -208,27 +208,41 @@ def test_open_app_window_launches_chromeless_app_with_spki_pins(tmp_path):
 
     tls_dir = tmp_path / 'tls'
     tls.ensure_tls(tls_dir, addresses=[])
-    popen = MagicMock()
-    fallback = MagicMock()
 
+    # Trusted CA: omit --ignore-certificate-errors-spki-list for a clean banner-free window
+    popen_trusted = MagicMock()
+    fallback = MagicMock()
     open_app_window(
         'https://localhost:18761/#chatgpt',
         profile_dir=tmp_path / 'profile',
         tls_dir=tls_dir,
-        popen=popen,
+        popen=popen_trusted,
         fallback=fallback,
         runtime_detector=lambda: 'C:/Edge/msedge.exe',
+        ca_trusted_checker=lambda _cer: True,
     )
-
     fallback.assert_not_called()
-    popen.assert_called_once()
-    cmd = popen.call_args.args[0]
-    assert popen.call_args.kwargs['shell'] is False
-    assert cmd[0] == 'C:/Edge/msedge.exe'
-    assert '--app=https://localhost:18761/#chatgpt' in cmd
-    assert f'--user-data-dir={tmp_path / "profile"}' in cmd
-    assert '--window-size=1280,820' in cmd
-    pin_args = [arg for arg in cmd if arg.startswith('--ignore-certificate-errors-spki-list=')]
+    trusted_cmd = popen_trusted.call_args.args[0]
+    assert popen_trusted.call_args.kwargs['shell'] is False
+    assert trusted_cmd[0] == 'C:/Edge/msedge.exe'
+    assert '--app=https://localhost:18761/#chatgpt' in trusted_cmd
+    assert f'--user-data-dir={tmp_path / "profile"}' in trusted_cmd
+    assert '--window-size=1280,820' in trusted_cmd
+    assert not any(arg.startswith('--ignore-certificate-errors-spki-list=') for arg in trusted_cmd)
+
+    # Untrusted CA: fall back to SHA-256 SPKI pins so the app still opens without SSL warnings
+    popen_untrusted = MagicMock()
+    open_app_window(
+        'https://localhost:18761/#chatgpt',
+        profile_dir=tmp_path / 'profile',
+        tls_dir=tls_dir,
+        popen=popen_untrusted,
+        fallback=fallback,
+        runtime_detector=lambda: 'C:/Edge/msedge.exe',
+        ca_trusted_checker=lambda _cer: False,
+    )
+    untrusted_cmd = popen_untrusted.call_args.args[0]
+    pin_args = [arg for arg in untrusted_cmd if arg.startswith('--ignore-certificate-errors-spki-list=')]
     assert len(pin_args) == 1
     pins = pin_args[0].split('=', 1)[1].split(',')
     assert len(pins) == 2 and all(len(p) == 44 for p in pins)
