@@ -7,7 +7,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from backend.devices import DeviceStore
-from backend.licensing import LicenseStore, generate_keypair, sign_license
 from backend.main import create_app
 from backend.onboarding import create_onboarding
 from backend.setup_wizard import setup_router
@@ -20,8 +19,6 @@ def test_setup_status_requires_owner_and_exposes_no_secrets(monkeypatch, tmp_pat
     ensure_tls(tmp_path / "tls", [("Wi-Fi", "192.168.1.42")])
     expected_fp = x509.load_pem_x509_certificate((tmp_path / "tls" / "ca.pem").read_bytes()).fingerprint(hashes.SHA256()).hex().upper()
 
-    pub, priv = generate_keypair()
-    monkeypatch.setenv("PARALLAX_LICENSE_PUBLIC_KEY", pub)
     app = create_app(pairing_code="ABCD1234", voice_dir=tmp_path / "voice")
 
     # Mount a test-scoped setup_router using tmp_path so we don't depend on workspace .state/private
@@ -44,8 +41,11 @@ def test_setup_status_requires_owner_and_exposes_no_secrets(monkeypatch, tmp_pat
             assert data["approvedDevices"] == 1
             assert data["pendingDevices"] == 0
             assert data["harnessConnected"] is False
-            assert data["licenseTier"] == "free"
-            assert len(data["steps"]) == 5
+            assert "licenseTier" not in data
+            assert "isPro" not in data
+            assert data["totalSteps"] == 4
+            assert len(data["steps"]) == 4
+            assert [step["id"] for step in data["steps"]] == ["https", "network", "tablet", "jarvis"]
 
             # Ensure no recovery code or session cookie appears anywhere in URLs or QR SVGs
             setup_svg = base64.b64decode(data["setupQrDataUri"].split(",", 1)[1]).decode("utf-8")
@@ -88,8 +88,6 @@ def test_setup_status_requires_owner_and_exposes_no_secrets(monkeypatch, tmp_pat
     class _AssistantStub:
         enabled = True
 
-    store = LicenseStore(path=None, public_key=pub)
-    store.activate(sign_license(priv, email="sir@parallax.dev", tier="pro"))
     mini = FastAPI()
     mini.include_router(
         setup_router(
@@ -97,7 +95,6 @@ def test_setup_status_requires_owner_and_exposes_no_secrets(monkeypatch, tmp_pat
             devices=DeviceStore(":memory:"),
             voice=_VoiceStub(),
             assistant=_AssistantStub(),
-            licensing=store,
             owner=lambda: {"role": "owner"},
             port_getter=lambda: 19999,
         )
@@ -111,8 +108,10 @@ def test_setup_status_requires_owner_and_exposes_no_secrets(monkeypatch, tmp_pat
             assert payload["harnessConnected"] is True
             assert payload["voicePhase"] == "listening"
             assert payload["assistantEnabled"] is True
-            assert payload["licenseTier"] == "pro"
-            assert payload["isPro"] is True
+            assert "licenseTier" not in payload
+            assert "isPro" not in payload
+            assert payload["totalSteps"] == 4
+            assert len(payload["steps"]) == 4
 
 
 def test_upgraded_onboarding_html_has_qr_os_guides_and_strict_csp(tmp_path):

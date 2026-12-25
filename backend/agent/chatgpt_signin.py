@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 from typing import Literal
+import urllib.parse
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
@@ -14,9 +15,36 @@ from ..security import require_origin
 from .dashboard import credentials, workspace
 
 CHATGPT_DEVICE_URL = 'https://auth.openai.com/codex/device'
+CHATGPT_OAUTH_HOST = 'auth.openai.com'
+CHATGPT_OAUTH_PATH = '/oauth/authorize'
+CHATGPT_OAUTH_REDIRECT_URI = 'http://localhost:1455/auth/callback'
 MODEL_SLUG_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$')
 ALLOWED_CHATGPT_ACTIONS = ('connect', 'cancel', 'disconnect', 'refresh')
+ALLOWED_CHATGPT_MODES = ('browser', 'device')
 ALLOWED_OPENCODE_ACTIONS = ('connect', 'disconnect')
+
+
+def _sanitize_chatgpt_url(raw_url) -> str | None:
+    if not isinstance(raw_url, str):
+        return None
+    if raw_url == CHATGPT_DEVICE_URL:
+        return CHATGPT_DEVICE_URL
+    parsed = urllib.parse.urlsplit(raw_url)
+    if (
+        parsed.scheme != 'https'
+        or parsed.netloc != CHATGPT_OAUTH_HOST
+        or parsed.path != CHATGPT_OAUTH_PATH
+        or parsed.fragment != ''
+    ):
+        return None
+    qs = urllib.parse.parse_qs(parsed.query, strict_parsing=False)
+    if (
+        qs.get('response_type') != ['code']
+        or qs.get('code_challenge_method') != ['S256']
+        or qs.get('redirect_uri') != [CHATGPT_OAUTH_REDIRECT_URI]
+    ):
+        return None
+    return raw_url
 
 
 def _clean(value, limit: int = 240) -> str:
@@ -61,11 +89,18 @@ def _sanitize_status(payload: dict) -> dict:
     oc = payload.get('opencode') if isinstance(payload.get('opencode'), dict) else {}
 
     raw_url = cg.get('url')
-    safe_url = CHATGPT_DEVICE_URL if isinstance(raw_url, str) and raw_url == CHATGPT_DEVICE_URL else None
+    safe_url = _sanitize_chatgpt_url(raw_url)
+    raw_mode = cg.get('mode')
+    safe_mode = (
+        raw_mode
+        if raw_mode in ALLOWED_CHATGPT_MODES
+        else ('device' if cg.get('code') else ('browser' if safe_url and safe_url != CHATGPT_DEVICE_URL else ''))
+    )
 
     chatgpt_out = {
         'connected': bool(cg.get('connected') is True),
         'pending': bool(cg.get('pending') is True),
+        'mode': safe_mode,
         'code': _clean(cg.get('code'), 64) if cg.get('code') else '',
         'url': safe_url,
         'model': _clean(cg.get('model'), 128) if cg.get('model') else '',
@@ -132,7 +167,7 @@ class ChatGptSignInBridge:
             return _unreachable_status('Received an invalid response from the local workspace.')
         return _sanitize_status(payload)
 
-    async def update_chatgpt(self, action: str, model: str | None = None) -> dict:
+    async def update_chatgpt(self, action: str, model: str | None = None, mode: str | None = None) -> dict:
         if action not in ALLOWED_CHATGPT_ACTIONS:
             raise HTTPException(400, 'Unsupported ChatGPT account action.')
         payload: dict[str, str] = {'action': action}
@@ -142,6 +177,10 @@ class ChatGptSignInBridge:
                 raise HTTPException(400, 'Invalid model identifier.')
             if action == 'connect':
                 payload['model'] = cleaned_model
+        if mode is not None and action == 'connect':
+            if mode not in ALLOWED_CHATGPT_MODES:
+                raise HTTPException(400, 'Unsupported ChatGPT sign-in mode.')
+            payload['mode'] = mode
         if not self._is_linked():
             raise HTTPException(409, 'Connect the local Personal Agent Harness on this PC first.')
         body = json.dumps(payload).encode('utf-8')
@@ -202,6 +241,7 @@ class ChatGptActionRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     action: Literal['connect', 'cancel', 'disconnect', 'refresh']
     model: str | None = Field(default=None, min_length=1, max_length=128, pattern=r'^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$')
+    mode: Literal['browser', 'device'] | None = None
 
 
 class OpenCodeActionRequest(BaseModel):
@@ -219,7 +259,7 @@ def chatgpt_signin_router(bridge: ChatGptSignInBridge, owner) -> APIRouter:
 
     @router.post('/chatgpt', dependencies=[Depends(owner), Depends(require_origin)])
     async def post_chatgpt_action(body: ChatGptActionRequest):
-        return await bridge.update_chatgpt(body.action, body.model)
+        return await bridge.update_chatgpt(body.action, body.model, body.mode)
 
     @router.post('/opencode', dependencies=[Depends(owner), Depends(require_origin)])
     async def post_opencode_action(body: OpenCodeActionRequest):

@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import re
 
@@ -11,9 +12,21 @@ def credentials(directory):
     return Path(directory) / 'harness.dpapi'
 
 
+def _harness_port() -> int:
+    raw = os.environ.get('AETHERDECK_HARNESS_PORT', '').strip()
+    if raw:
+        try:
+            parsed = int(raw)
+            if 1024 <= parsed <= 65535:
+                return parsed
+        except ValueError:
+            pass
+    return 8788
+
+
 def workspace(directory):
     try:
-        return Harness(dpapi(credentials(directory).read_bytes(), decrypt=True).decode())
+        return Harness(dpapi(credentials(directory).read_bytes(), decrypt=True).decode(), port=_harness_port())
     except (OSError, ValueError, UnicodeError):
         raise HarnessError('Connect the local workspace on the PC.') from None
 
