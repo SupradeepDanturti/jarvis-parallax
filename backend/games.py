@@ -11,7 +11,9 @@ from urllib.parse import quote
 
 from fastapi import HTTPException
 
-ROOT = Path(__file__).resolve().parents[1]
+from .paths import app_root, resource_root
+
+ROOT = app_root()
 SOURCES = ['Steam', 'Epic Games', 'GOG', 'Riot Games', 'Custom']
 
 
@@ -96,7 +98,11 @@ class GameLibrary:
         self.epic_dir = epic_dir or data / 'Epic/EpicGamesLauncher/Data/Manifests'
         self.riot_dir = riot_dir or data / 'Riot Games'
         self.gog_records = gog_records
-        self.custom_file = custom_file or ROOT / 'config/games.local.json'
+        if custom_file is None:
+            custom_file = ROOT / 'config/games.local.json'
+            if not custom_file.exists() and (resource_root() / 'config/games.local.json').exists():
+                custom_file = resource_root() / 'config/games.local.json'
+        self.custom_file = custom_file
         self.records = {}
         self.scanned = 0
         self.lock = threading.RLock()

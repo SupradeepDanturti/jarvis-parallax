@@ -15,8 +15,9 @@ import psutil
 from fastapi import HTTPException
 from .app_discovery import discover_apps, executable_path, package_available
 from .app_icons import installed_icon
+from .paths import app_root, resource_root
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = resource_root()
 URI_PREFIXES = ("steam://", "discord://", "spotify:", "microsoft-edge:", "ms-settings:")
 MEDIA_KEYS = {"volume-up": 0xAF, "volume-down": 0xAE, "mute": 0xAD,
               "play-pause": 0xB3, "next": 0xB0, "previous": 0xB1}
@@ -74,7 +75,9 @@ class AppRegistry:
         self.detected = {}
         self.icons = {}
         self.discovered_at = 0
-        path = ROOT / "config/apps.local.json"
+        path = app_root() / "config/apps.local.json"
+        if not path.exists():
+            path = ROOT / "config/apps.local.json"
         if not path.exists():
             path = ROOT / "config/apps.json"
         if self.selection_path and self.selection_path.exists():

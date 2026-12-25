@@ -44,30 +44,24 @@ def test_needs_https_setup_tracks_ca_pem(tmp_path):
     assert controller.needs_https_setup() is False
 
 
-def test_bootstrap_https_runs_setup_script_without_shell(tmp_path):
-    script = tmp_path / 'scripts' / 'setup-https.ps1'
-    script.parent.mkdir(parents=True, exist_ok=True)
-    script.write_text('# stub\n', encoding='utf-8')
-
+def test_bootstrap_https_runs_in_process_without_powershell(tmp_path):
     runner = MagicMock()
-    controller = TrayController(root=tmp_path, runner=runner)
-    controller.bootstrap_https()
+    bootstrapper = MagicMock(return_value={'rotated': True, 'acl_ok': True, 'trusted': True})
+    controller = TrayController(root=tmp_path, runner=runner, https_bootstrapper=bootstrapper)
+    result = controller.bootstrap_https()
 
-    runner.assert_called_once()
-    cmd = runner.call_args.args[0]
-    kwargs = runner.call_args.kwargs
-    assert isinstance(cmd, list)
-    assert cmd[0].lower() == 'powershell.exe'
-    assert str(script) in cmd
-    assert kwargs['shell'] is False
-    assert kwargs['check'] is True
-    assert kwargs['cwd'] == str(tmp_path.resolve())
+    assert result == {'rotated': True, 'acl_ok': True, 'trusted': True}
+    bootstrapper.assert_called_once_with(tmp_path.resolve(), trust_store=True, logger=controller.logger)
+    runner.assert_not_called()
 
 
-def test_bootstrap_https_raises_when_script_missing(tmp_path):
-    controller = TrayController(root=tmp_path, runner=MagicMock())
-    with pytest.raises(FileNotFoundError):
+def test_bootstrap_https_logs_and_reraises_on_failure(tmp_path):
+    logger = MagicMock()
+    bootstrapper = MagicMock(side_effect=RuntimeError('tls boom'))
+    controller = TrayController(root=tmp_path, https_bootstrapper=bootstrapper, logger=logger)
+    with pytest.raises(RuntimeError, match='tls boom'):
         controller.bootstrap_https()
+    assert logger.exception.called
 
 
 def test_server_start_stop_restart_respects_flags(tmp_path):

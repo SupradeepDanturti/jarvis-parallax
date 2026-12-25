@@ -68,7 +68,8 @@ if __name__ == '__main__':
         asyncio.run(Harness(token).forward('GET', 'api/status')).raise_for_status()
     except (HarnessError, httpx.HTTPError):
         raise SystemExit('Check the local harness on port 8788 and the access token.') from None
-    target = credentials(Path(__file__).resolve().parents[2] / '.state/private/voice')
+    from backend.paths import app_root
+    target = credentials(app_root() / '.state/private/voice')
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_suffix('.tmp')
     temporary.write_bytes(dpapi(token.encode()))

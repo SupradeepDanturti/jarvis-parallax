@@ -141,24 +141,40 @@ def test_chatgpt_url_exact_match_sanitization_and_actions(tmp_path):
         assert 'extraSecret' not in data
         assert token not in ok.text
 
-        # Non-exact URLs stripped to None
+        # Valid OpenAI PKCE authorize URL allowed and inferred as browser mode
+        valid_pkce = (
+            'https://auth.openai.com/oauth/authorize'
+            '?response_type=code&client_id=app_123'
+            '&redirect_uri=http%3A%2F%2Flocalhost%3A1455%2Fauth%2Fcallback'
+            '&code_challenge=abc&code_challenge_method=S256&state=xyz'
+        )
+        next_url[0] = valid_pkce
+        res = client.get('/api/setup/chatgpt')
+        assert res.status_code == 200
+        assert res.json()['chatgpt']['url'] == valid_pkce
+
+        # Non-exact / malicious URLs stripped to None
         for malicious in (
             CHATGPT_DEVICE_URL + '?next=https://evil.example',
             CHATGPT_DEVICE_URL + '/',
             'https://auth.openai.com/other',
             'javascript:alert(1)',
             'http://auth.openai.com/codex/device',
+            'https://auth.openai.com/oauth/authorize?response_type=code&redirect_uri=https%3A%2F%2Fevil.example&code_challenge_method=S256',
+            'https://auth.openai.com/oauth/authorize?response_type=code&redirect_uri=http%3A%2F%2Flocalhost%3A1455%2Fauth%2Fcallback&code_challenge_method=plain',
+            valid_pkce + '#frag',
         ):
             next_url[0] = malicious
             res = client.get('/api/setup/chatgpt')
             assert res.status_code == 200
             assert res.json()['chatgpt']['url'] is None
 
-        # Valid connect (with optional model), cancel, refresh, disconnect
-        res = client.post('/api/setup/chatgpt', json={'action': 'connect', 'model': 'gpt-5.1-codex'}, headers=ORIGIN)
+        # Valid connect (with optional model and mode), cancel, refresh, disconnect
+        res = client.post('/api/setup/chatgpt', json={'action': 'connect', 'model': 'gpt-5.1-codex', 'mode': 'device'}, headers=ORIGIN)
         assert res.status_code == 200
         assert res.json()['chatgpt']['code'] == 'WXYZ-1234'
-        assert json.loads(recorded[-1][2]) == {'action': 'connect', 'model': 'gpt-5.1-codex'}
+        assert res.json()['chatgpt']['mode'] == 'device'
+        assert json.loads(recorded[-1][2]) == {'action': 'connect', 'model': 'gpt-5.1-codex', 'mode': 'device'}
 
         assert client.post('/api/setup/chatgpt', json={'action': 'cancel'}, headers=ORIGIN).status_code == 200
         assert client.post('/api/setup/chatgpt', json={'action': 'refresh'}, headers=ORIGIN).json()['chatgpt']['count'] == 5

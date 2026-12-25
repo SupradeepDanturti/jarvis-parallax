@@ -16,7 +16,7 @@ import os
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(sys.executable).resolve().parent if getattr(sys, 'frozen', False) else Path(__file__).resolve().parents[1]
 
 
 class LogStream:
@@ -90,6 +90,11 @@ def main():
         from backend.connection_info import write_connection_files
         tls_directory = state / 'tls'
         secure = (tls_directory / 'ca.pem').exists()
+        if not secure and getattr(sys, 'frozen', False):
+            from backend.tls import bootstrap_local_https
+
+            bootstrap_local_https(ROOT, trust_store=False, logger=logger)
+            secure = (tls_directory / 'ca.pem').exists()
         if not secure:
             raise RuntimeError('Prepare HTTPS first: make https or scripts/setup-https.ps1.')
         if secure:

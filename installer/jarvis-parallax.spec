@@ -13,7 +13,6 @@ datas = [
     (str(PROJECT_ROOT / 'frontend'), 'frontend'),
     (str(PROJECT_ROOT / 'config'), 'config'),
     (str(PROJECT_ROOT / 'backend' / 'agent' / 'jarvis_intro.txt'), 'backend/agent'),
-    (str(PROJECT_ROOT / 'scripts' / 'setup-https.ps1'), 'scripts'),
     (str(PROJECT_ROOT / 'scripts' / 'run-server.py'), 'scripts'),
     (str(PROJECT_ROOT / 'scripts' / 'unified_launcher.py'), 'scripts'),
 ]
@@ -56,8 +55,22 @@ hiddenimports = sorted(
             'backend.connection_info',
             'cryptography',
             'cryptography.x509',
+            'cryptography.exceptions',
+            'cryptography.fernet',
             'cryptography.hazmat.primitives.asymmetric.rsa',
             'cryptography.hazmat.primitives.asymmetric.ed25519',
+            'cryptography.hazmat.primitives.ciphers.aead',
+            'cryptography.hazmat.primitives.serialization',
+            'email.header',
+            'email.utils',
+            'html',
+            'zoneinfo',
+            'zipfile',
+            'importlib.resources',
+            'contextvars',
+            'binascii',
+            'decimal',
+            'unicodedata',
             'psutil',
             'PIL',
             'PIL.Image',
@@ -66,8 +79,25 @@ hiddenimports = sorted(
             'personal_harness_client',
             'scripts.unified_launcher',
             'tzdata',
+            'backend.paths',
+            'httpx',
+            'httpcore',
+            'h11',
+            'anyio',
+            'openai',
+            'agents',
+            'mcp',
+            'jsonschema',
+            'markdown_it',
+            'dcrypt',
+            'yaml',
         ]
         + collect_submodules('backend')
+        + (collect_submodules('agents') if harness_env else [])
+        + (collect_submodules('mcp', filter=lambda name: not name.startswith('mcp.cli')) if harness_env else [])
+        + (collect_submodules('markdown_it') if harness_env else [])
+        + (collect_submodules('dcrypt') if harness_env else [])
+        + (collect_submodules('yaml') if harness_env else [])
     )
 )
 

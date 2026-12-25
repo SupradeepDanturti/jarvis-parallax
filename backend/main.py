@@ -40,8 +40,10 @@ from .agent.chat import ChatService, chat_router
 from .agent.artifacts import ArtifactStore, artifacts_router
 from .agent.approvals_bridge import ApprovalsBridge, approvals_bridge_router
 from .agent.chatgpt_signin import ChatGptSignInBridge, chatgpt_signin_router
+from .paths import app_root, resource_root
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = app_root()
+RESOURCE_ROOT = resource_root()
 
 
 class PairRequest(BaseModel):
@@ -598,14 +600,14 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
 
     @app.get("/")
     def index():
-        return FileResponse(ROOT / "frontend/index.html")
+        return FileResponse(RESOURCE_ROOT / "frontend/index.html")
 
     @app.get('/static/ambient-scenes.js')
     def ambient_scene_asset():
         # Public local artwork metadata, like the existing static assets; no control or private data.
         return Response(ambient_script(), media_type='application/javascript', headers={'Cache-Control': 'no-cache'})
 
-    app.mount("/static", StaticFiles(directory=ROOT / "frontend"), name="static")
+    app.mount("/static", StaticFiles(directory=RESOURCE_ROOT / "frontend"), name="static")
     return app
 
 

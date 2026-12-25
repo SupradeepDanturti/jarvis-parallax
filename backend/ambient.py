@@ -3,7 +3,9 @@ import json
 from pathlib import Path
 import re
 
-ROOT = Path(__file__).resolve().parents[1]
+from .paths import resource_root
+
+ROOT = resource_root()
 CATALOG_PATH = ROOT / 'config' / 'ambient-scenes.json'
 ASSET_DIR = ROOT / 'frontend' / 'assets'
 MEDIA_EXTENSIONS = {'video/webm': 'webm', 'video/mp4': 'mp4'}

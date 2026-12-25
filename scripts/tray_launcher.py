@@ -131,6 +131,7 @@ class TrayController:
         python_executable: str | Path | None = None,
         popen=subprocess.Popen,
         runner=subprocess.run,
+        https_bootstrapper=None,
         browser_opener=webbrowser.open,
         folder_opener=None,
         logger: logging.Logger | None = None,
@@ -145,6 +146,7 @@ class TrayController:
         self.python_executable = resolve_python_executable(python_executable)
         self._popen = popen
         self._runner = runner
+        self._https_bootstrapper = https_bootstrapper
         self._browser_opener = browser_opener
         self._folder_opener = folder_opener
         self.logger = logger or logging.getLogger('jarvis.tray')
@@ -221,27 +223,20 @@ class TrayController:
                 conn.close()
 
     def bootstrap_https(self):
-        """Run scripts/setup-https.ps1 cleanly via subprocess without shell=True."""
-        script = self.setup_https_script
-        if not script.is_file():
-            raise FileNotFoundError(f'HTTPS setup script not found: {script}')
-        command = [
-            'powershell.exe',
-            '-NoProfile',
-            '-ExecutionPolicy',
-            'Bypass',
-            '-File',
-            str(script),
-        ]
-        kwargs: dict = {
-            'cwd': str(self.root),
-            'check': True,
-            'shell': False,
-        }
-        if os.name == 'nt' and hasattr(subprocess, 'CREATE_NO_WINDOW'):
-            kwargs['creationflags'] = subprocess.CREATE_NO_WINDOW
-        self.logger.info('Bootstrapping local HTTPS via %s', script)
-        return self._runner(command, **kwargs)
+        """Bootstrap local HTTPS, ACLs, and CA trust directly in-process (zero PowerShell)."""
+        bootstrapper = self._https_bootstrapper
+        if bootstrapper is None:
+            if str(self.root) not in sys.path:
+                sys.path.insert(0, str(self.root))
+            from backend.tls import bootstrap_local_https
+
+            bootstrapper = bootstrap_local_https
+        self.logger.info('Bootstrapping local HTTPS in-process for %s', self.root)
+        try:
+            return bootstrapper(self.root, trust_store=True, logger=self.logger)
+        except Exception:
+            self.logger.exception('In-process HTTPS bootstrap failed')
+            raise
 
     def server_command(self) -> list[str]:
         """Build the command list used to spawn the background server."""
@@ -719,7 +714,61 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument('--no-assistant', action='store_true', help='Start with personal account access off.')
     parser.add_argument('--no-browser', action='store_true', help='Do not open the dashboard browser window on launch.')
     parser.add_argument('--serve', action='store_true', help=argparse.SUPPRESS)
+    parser.add_argument('--bootstrap-tls', action='store_true', help=argparse.SUPPRESS)
+    parser.add_argument('--serve-harness', action='store_true', help=argparse.SUPPRESS)
     return parser
+
+
+def _run_bootstrap_tls() -> None:
+    """Headless in-EXE TLS, ACL, and public CA certificate bootstrap."""
+    root = default_project_root()
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from backend.tls import bootstrap_local_https
+
+    bootstrap_local_https(root, trust_store=False)
+
+
+def _run_embedded_harness() -> None:
+    """Frozen-build replacement for `python -m harness.api.server`."""
+    root = default_project_root()
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    private_dir = root / '.state' / 'private'
+    private_dir.mkdir(parents=True, exist_ok=True)
+    handler = RotatingFileHandler(private_dir / 'harness.log', maxBytes=2_000_000, backupCount=2, encoding='utf-8')
+    handler.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(name)s %(message)s'))
+    root_logger = logging.getLogger()
+    root_logger.setLevel(logging.INFO)
+    root_logger.addHandler(handler)
+    stream = open(private_dir / 'harness.out.log', 'a', encoding='utf-8', buffering=1)
+    sys.stdout = stream
+    sys.stderr = stream
+    harness_root = Path(os.environ.get('HARNESS_ROOT') or (default_resource_root(root) / 'harness'))
+    if not all(os.environ.get(key) for key in ('HARNESS_TOKEN', 'CREDENTIAL_KEY', 'ASSISTANT_DATA_DIR')):
+        try:
+            port = int(os.environ.get('LOCAL_PORT') or DEFAULT_HARNESS_PORT)
+        except ValueError:
+            port = DEFAULT_HARNESS_PORT
+        mgr = HarnessManager(root, private_dir, harness_root=harness_root, port=port, logger=logging.getLogger('jarvis.harness'))
+        env_values = mgr.ensure_harness_env()
+        mgr.ensure_dashboard_link()
+        built_env = mgr.build_env(env_values)
+        for key, value in built_env.items():
+            if not os.environ.get(key):
+                os.environ[key] = value
+        if mgr.harness_root is not None:
+            harness_root = mgr.harness_root
+    src_dir = harness_root / 'backend' / 'src'
+    if str(src_dir) not in sys.path:
+        sys.path.insert(0, str(src_dir))
+    try:
+        import harness.api.server as harness_server
+
+        harness_server.main()
+    except Exception:
+        logging.getLogger('jarvis.harness').exception('Embedded Harness failed')
+        raise
 
 
 def _run_embedded_server(args: argparse.Namespace) -> None:
@@ -760,6 +809,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.serve:
         _run_embedded_server(args)
+        return 0
+    if args.bootstrap_tls:
+        _run_bootstrap_tls()
+        return 0
+    if args.serve_harness:
+        _run_embedded_harness()
         return 0
 
     root = default_project_root()

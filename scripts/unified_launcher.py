@@ -16,6 +16,29 @@ def _is_valid_harness_root(path: Path | None) -> bool:
     return bool(path and (path / 'backend' / 'src' / 'harness').is_dir())
 
 
+def _detect_browser_executable() -> str | None:
+    if os.name != 'nt':
+        return None
+    roots = [
+        os.environ.get('PROGRAMFILES'),
+        os.environ.get('PROGRAMFILES(X86)'),
+        os.environ.get('LOCALAPPDATA'),
+    ]
+    rel_paths = (
+        Path('BraveSoftware') / 'Brave-Browser' / 'Application' / 'brave.exe',
+        Path('Google') / 'Chrome' / 'Application' / 'chrome.exe',
+        Path('Microsoft') / 'Edge' / 'Application' / 'msedge.exe',
+    )
+    for rel in rel_paths:
+        for base in roots:
+            if not base:
+                continue
+            candidate = Path(base) / rel
+            if candidate.is_file():
+                return str(candidate)
+    return None
+
+
 def _parse_env_file(path: Path) -> dict[str, str]:
     values: dict[str, str] = {}
     if not path.is_file():
@@ -76,6 +99,12 @@ class HarnessManager:
         candidates: list[Path] = []
         if explicit is not None:
             candidates.append(Path(explicit))
+        try:
+            from backend.paths import resource_root
+
+            candidates.append(resource_root() / 'harness')
+        except Exception:
+            pass
         candidates.extend([
             self.app_root / 'harness',
             self.app_root.parent / 'personal-agent-harness',
@@ -133,6 +162,8 @@ class HarnessManager:
         return target
 
     def build_command(self) -> list[str]:
+        if getattr(sys, 'frozen', False):
+            return [self.python_exe, '--serve-harness']
         return [self.python_exe, '-m', 'harness.api.server']
 
     def build_env(self, env_values: dict[str, str]) -> dict[str, str]:
@@ -144,9 +175,13 @@ class HarnessManager:
         proc_env['PYTHONPATH'] = f'{src_dir}{os.pathsep}{existing_py}' if existing_py else src_dir
         proc_env['HARNESS_ROOT'] = str(self.harness_root)
         proc_env['FRONTEND_DIST_DIR'] = str(self.harness_root / 'frontend' / 'dist')
-        proc_env['ASSISTANT_DATA_DIR'] = str(self.state_dir / 'harness-data')
+        proc_env['ASSISTANT_DATA_DIR'] = str(self.state_dir / 'harness-data' / '.assistant')
         proc_env['LOCAL_PORT'] = str(self.port)
         proc_env['HARNESS_NATIVE_ACCOUNTS'] = '1'
+        if not proc_env.get('BROWSER_EXECUTABLE_PATH'):
+            detected_browser = _detect_browser_executable()
+            if detected_browser:
+                proc_env['BROWSER_EXECUTABLE_PATH'] = detected_browser
         return proc_env
 
     def is_running(self) -> bool:

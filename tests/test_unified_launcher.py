@@ -144,6 +144,7 @@ def test_start_stop_and_graceful_absent_fallback(tmp_path, monkeypatch):
     assert env['HARNESS_NATIVE_ACCOUNTS'] == '1'
     assert env['HARNESS_ROOT'] == str(harness_root.resolve())
     assert env['FRONTEND_DIST_DIR'] == str((harness_root / 'frontend' / 'dist').resolve())
+    assert env['ASSISTANT_DATA_DIR'] == str((tmp_path / 'state2' / 'harness-data' / '.assistant').resolve())
     assert str((harness_root / 'backend' / 'src').resolve()) in env['PYTHONPATH']
     assert env['LOCAL_PORT'] == '8811'
     assert (tmp_path / 'state2' / 'voice' / 'harness.dpapi').is_file()

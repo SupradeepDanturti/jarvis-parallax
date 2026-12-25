@@ -10,6 +10,9 @@ from .artifacts import artifact_tools, ARTIFACT_NAMES
 from .memory_files import memory_file_tools
 
 INTRO_PATH = Path(__file__).with_name('jarvis_intro.txt')
+if not INTRO_PATH.is_file():
+    from ..paths import resource_root
+    INTRO_PATH = resource_root() / 'backend' / 'agent' / 'jarvis_intro.txt'
 
 # Display destinations only. These IDs never grant access to the controls on a page.
 VOICE_SCREENS = {
