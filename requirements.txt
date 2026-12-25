@@ -1,5 +1,9 @@
-fastapi==0.142.2
-uvicorn[standard]==0.54.0
+fastapi==0.136.1
+uvicorn[standard]==0.47.0
+httpx==0.28.1
+openai==2.26.0
+openai-agents==0.17.2
+mcp==1.30.0
 psutil==7.2.2
 cryptography==50.0.2
 winrt-Windows.Media.Control==3.2.1; sys_platform == 'win32'
@@ -7,5 +11,9 @@ winrt-Windows.Foundation==3.2.1; sys_platform == 'win32'
 winrt-Windows.Foundation.Collections==3.2.1; sys_platform == 'win32'
 winrt-Windows.Storage.Streams==3.2.1; sys_platform == 'win32'
 pillow==12.3.0
-tzdata==2026.5
+tzdata==2026.2
+dcrypt==0.0.6
+jsonschema>=4.20,<5
+markdown-it-py>=4,<5
+pyyaml>=6,<7
 personal-harness-client @ git+https://github.com/SupradeepDanturti/personal-agent-harness.git@e81e02d1eeec669ccc290969d9d90f7eb22cfa59#subdirectory=client

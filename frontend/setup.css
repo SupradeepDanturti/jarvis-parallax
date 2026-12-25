@@ -1,5 +1,5 @@
-/* AetherDeck · Setup & Pro screen (strict CSP: no inline styles) */
-.setup-pro-shell {
+/* AetherDeck · Setup screen (strict CSP: no inline styles) */
+.setup-shell {
   display: grid;
   gap: 24px;
   max-width: 1220px;
@@ -12,11 +12,6 @@
   padding: 24px;
   backdrop-filter: blur(20px);
   box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
-}
-
-.setup-glass-card.pro-highlight {
-  border-color: rgba(187, 247, 128, 0.28);
-  background: linear-gradient(145deg, rgba(25, 36, 24, 0.86), rgba(14, 18, 22, 0.94));
 }
 
 .setup-card-head {
@@ -59,7 +54,6 @@
   color: #d6dcd2;
 }
 
-.setup-badge.is-pro,
 .setup-badge.is-done {
   border-color: rgba(187, 247, 128, 0.45);
   background: rgba(187, 247, 128, 0.14);
@@ -351,119 +345,6 @@
   color: #bbf780;
 }
 
-.pro-compare-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin: 16px 0 22px;
-}
-
-.pro-tier-col {
-  padding: 18px;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  background: rgba(10, 13, 18, 0.68);
-}
-
-.pro-tier-col.tier-pro {
-  border-color: rgba(187, 247, 128, 0.32);
-  background: rgba(187, 247, 128, 0.05);
-}
-
-.pro-tier-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.pro-tier-head h3 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-}
-
-.pro-price {
-  font-size: 13px;
-  font-weight: 700;
-  color: #bbf780;
-}
-
-.pro-feature-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 10px;
-}
-
-.pro-feature-list li {
-  font-size: 12px;
-  line-height: 1.5;
-  color: #a9b3a2;
-}
-
-.pro-feature-list strong {
-  display: block;
-  color: #f0eee8;
-  font-size: 13px;
-  font-weight: 500;
-}
-
-.license-form {
-  display: grid;
-  gap: 12px;
-  padding-top: 16px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.license-form label {
-  font-size: 11px;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
-  color: #9ba595;
-}
-
-.license-input {
-  width: 100%;
-  min-height: 52px;
-  padding: 12px 14px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(8, 11, 16, 0.9);
-  color: #f0eee8;
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 13px;
-}
-
-.license-active-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
-  padding: 16px;
-  border-radius: 12px;
-  background: rgba(187, 247, 128, 0.08);
-  border: 1px solid rgba(187, 247, 128, 0.26);
-  margin-bottom: 14px;
-}
-
-.license-active-item span {
-  display: block;
-  font-size: 10px;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  color: #9ba595;
-}
-
-.license-active-item strong {
-  display: block;
-  margin-top: 4px;
-  font-size: 13px;
-  color: #f0eee8;
-  overflow-wrap: anywhere;
-}
-
 .setup-status-msg {
   font-size: 12px;
   color: #bbf780;
@@ -476,8 +357,7 @@
 }
 
 @media (max-width: 900px) {
-  .setup-qr-grid,
-  .pro-compare-grid {
+  .setup-qr-grid {
     grid-template-columns: 1fr;
   }
 }

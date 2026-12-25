@@ -37,7 +37,6 @@ def setup_router(
     devices,
     voice,
     assistant,
-    licensing,
     owner,
     port_getter: Callable[[], int] | None = None,
 ) -> APIRouter:
@@ -85,10 +84,6 @@ def setup_router(
         voice_phase = getattr(voice, "phase", "off")
         assistant_enabled = bool(getattr(assistant, "enabled", False))
 
-        license_status = licensing.status()
-        license_tier = license_status["activeTier"]
-        is_pro = bool(license_status["isPro"])
-
         steps = [
             {
                 "id": "https",
@@ -134,16 +129,6 @@ def setup_router(
                     else "Optional: enable Jarvis Voice or link your local AI workspace."
                 ),
             },
-            {
-                "id": "pro",
-                "title": "AetherDeck Pro license",
-                "done": is_pro,
-                "detail": (
-                    f"Active ({license_tier.upper()})."
-                    if is_pro
-                    else "Free tier active. Upgrade ($29 one-time) for all scenes, 25 shortcuts & AI cockpit."
-                ),
-            },
         ]
 
         return {
@@ -165,8 +150,6 @@ def setup_router(
             "harnessConnected": harness_connected,
             "voicePhase": voice_phase,
             "assistantEnabled": assistant_enabled,
-            "licenseTier": license_tier,
-            "isPro": is_pro,
             "completedSteps": sum(1 for step in steps if step["done"]),
             "totalSteps": len(steps),
             "steps": steps,

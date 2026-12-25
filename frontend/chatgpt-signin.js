@@ -2,6 +2,17 @@
 // Strict CSP: zero inline styles, zero inline event handlers, zero external CDNs, zero secrets in localStorage.
 const CHATGPT_DEVICE_URL = 'https://auth.openai.com/codex/device';
 
+function isVerifiedOpenAiUrl(raw) {
+  if (!raw || typeof raw !== 'string') return false;
+  if (raw === CHATGPT_DEVICE_URL) return true;
+  try {
+    const u = new URL(raw);
+    return u.origin === 'https://auth.openai.com' && u.pathname === '/oauth/authorize' && !u.hash;
+  } catch {
+    return false;
+  }
+}
+
 let chatgptData = null;
 let chatgptLoading = false;
 let chatgptBusy = false;
@@ -45,7 +56,7 @@ function renderChatGptHero(status) {
   const available = Boolean(status?.available);
   const pending = cg.pending === true;
   const connected = cg.connected === true;
-  const verifiedUrl = cg.url === CHATGPT_DEVICE_URL ? CHATGPT_DEVICE_URL : null;
+  const verifiedUrl = isVerifiedOpenAiUrl(cg.url) ? cg.url : null;
 
   let bodyHtml = '';
   if (!status && chatgptLoading) {
@@ -53,7 +64,7 @@ function renderChatGptHero(status) {
   } else if (!linked) {
     bodyHtml = `<div class="chatgpt-device-panel">
       <p class="chatgpt-device-label">The local Personal Agent Harness is not linked to AetherDeck on this PC yet.</p>
-      <p class="chatgpt-note">Launch AetherDeck with the bundled AI engine (or link your local Harness workspace), then refresh this screen to sign in with your ChatGPT subscription.</p>
+      <p class="chatgpt-note">Launch AetherDeck with the bundled AI engine (or link your local Harness workspace), then refresh this screen to sign in with your ChatGPT account.</p>
       <div class="chatgpt-actions">
         <button type="button" class="chatgpt-btn chatgpt-btn-primary" id="chatgpt-refresh-status-btn" ${chatgptBusy ? 'disabled' : ''}>Refresh status</button>
       </div>
@@ -67,20 +78,36 @@ function renderChatGptHero(status) {
       </div>
     </div>`;
   } else if (pending) {
-    const codeText = cg.code ? escapeHtml(cg.code) : 'Preparing code…';
-    const openLink = verifiedUrl
-      ? `<a class="chatgpt-btn chatgpt-btn-primary" href="${CHATGPT_DEVICE_URL}" target="_blank" rel="noopener noreferrer">Open OpenAI Sign-In ↗</a>`
-      : '';
-    bodyHtml = `<div class="chatgpt-device-panel" aria-live="polite">
-      <p class="chatgpt-device-label">Enter this one-time device code on the OpenAI sign-in page:</p>
-      <output class="chatgpt-code-output" id="chatgpt-device-code" aria-label="ChatGPT device code">${codeText}</output>
-      <div class="chatgpt-actions">
-        <button type="button" class="chatgpt-btn" id="chatgpt-copy-code-btn" ${!cg.code ? 'disabled' : ''}>${chatgptCopied ? 'Copied!' : 'Copy code'}</button>
-        ${openLink}
-        <button type="button" class="chatgpt-btn chatgpt-btn-danger" id="chatgpt-cancel-btn" ${chatgptBusy ? 'disabled' : ''}>Cancel sign-in</button>
-      </div>
-      <p class="chatgpt-poll-line" role="status"><span class="chatgpt-pulse" aria-hidden="true"></span>Waiting for you to finish signing in… Checking automatically every 2 seconds.</p>
-    </div>`;
+    const isBrowserMode = cg.mode === 'browser' || (!cg.code && verifiedUrl && verifiedUrl !== CHATGPT_DEVICE_URL);
+    if (isBrowserMode) {
+      const continueLink = verifiedUrl
+        ? `<a class="chatgpt-btn chatgpt-btn-primary" href="${escapeHtml(verifiedUrl)}" target="_blank" rel="noopener noreferrer">Continue in ChatGPT ↗</a>`
+        : '';
+      bodyHtml = `<div class="chatgpt-device-panel" aria-live="polite">
+        <p class="chatgpt-device-label">Finish signing in with ChatGPT in your browser — no code needed.</p>
+        <div class="chatgpt-actions">
+          ${continueLink}
+          <button type="button" class="chatgpt-btn" id="chatgpt-device-fallback-btn" ${chatgptBusy ? 'disabled' : ''}>Use device code instead</button>
+          <button type="button" class="chatgpt-btn chatgpt-btn-danger" id="chatgpt-cancel-btn" ${chatgptBusy ? 'disabled' : ''}>Cancel sign-in</button>
+        </div>
+        <p class="chatgpt-poll-line" role="status"><span class="chatgpt-pulse" aria-hidden="true"></span>Waiting for you to finish signing in… Checking automatically every 2 seconds.</p>
+      </div>`;
+    } else {
+      const codeText = cg.code ? escapeHtml(cg.code) : 'Preparing code…';
+      const openLink = verifiedUrl === CHATGPT_DEVICE_URL
+        ? `<a class="chatgpt-btn chatgpt-btn-primary" href="${CHATGPT_DEVICE_URL}" target="_blank" rel="noopener noreferrer">Open OpenAI Sign-In ↗</a>`
+        : '';
+      bodyHtml = `<div class="chatgpt-device-panel" aria-live="polite">
+        <p class="chatgpt-device-label">Enter this one-time device code on the OpenAI sign-in page:</p>
+        <output class="chatgpt-code-output" id="chatgpt-device-code" aria-label="ChatGPT device code">${codeText}</output>
+        <div class="chatgpt-actions">
+          <button type="button" class="chatgpt-btn" id="chatgpt-copy-code-btn" ${!cg.code ? 'disabled' : ''}>${chatgptCopied ? 'Copied!' : 'Copy code'}</button>
+          ${openLink}
+          <button type="button" class="chatgpt-btn chatgpt-btn-danger" id="chatgpt-cancel-btn" ${chatgptBusy ? 'disabled' : ''}>Cancel sign-in</button>
+        </div>
+        <p class="chatgpt-poll-line" role="status"><span class="chatgpt-pulse" aria-hidden="true"></span>Waiting for you to finish signing in… Checking automatically every 2 seconds.</p>
+      </div>`;
+    }
   } else if (connected) {
     const modelNote = cg.model ? ` Active model: ${cg.model}.` : '';
     const count = Number(cg.count) || 0;
@@ -108,7 +135,7 @@ function renderChatGptHero(status) {
   return `<article class="chatgpt-hero-card">
     <div class="chatgpt-head">
       <div>
-        <span class="chatgpt-kicker">AI ENGINE · OPENAI SUBSCRIPTION</span>
+        <span class="chatgpt-kicker">AI ENGINE · OPENAI ACCOUNT</span>
         <h2>Sign in with ChatGPT</h2>
       </div>
       <span class="chatgpt-badge ${badge.cls}">${escapeHtml(badge.label)}</span>
@@ -233,7 +260,7 @@ async function refreshChatGptSignIn(silent = false) {
   }
 }
 
-async function sendChatGptAction(action) {
+async function sendChatGptAction(action, mode = undefined) {
   if (!state.auth?.owner || chatgptBusy) return;
   const epoch = chatgptEpoch;
   clearTimeout(chatgptTimer);
@@ -241,23 +268,35 @@ async function sendChatGptAction(action) {
   chatgptBusy = true;
   chatgptCopied = false;
   chatgptError = false;
-  chatgptMessage = action === 'connect' ? 'Starting OpenAI device sign-in…'
+  chatgptMessage = action === 'connect'
+    ? (mode === 'device' ? 'Starting OpenAI device sign-in…' : 'Starting ChatGPT sign-in…')
     : action === 'cancel' ? 'Cancelling sign-in…'
     : action === 'disconnect' ? 'Disconnecting ChatGPT…'
     : 'Refreshing models…';
   paintChatGptSignIn();
   try {
+    const body = mode ? { action, mode } : { action };
     const next = await api('/api/setup/chatgpt', {
       method: 'POST',
-      body: JSON.stringify({ action }),
+      body: JSON.stringify(body),
     });
     if (epoch !== chatgptEpoch) return;
     chatgptData = next;
     chatgptError = false;
-    chatgptMessage = action === 'connect' ? 'Enter the code above on the OpenAI sign-in page.'
-      : action === 'cancel' ? 'Sign-in cancelled.'
-      : action === 'disconnect' ? 'ChatGPT disconnected.'
-      : 'Models refreshed.';
+    if (
+      action === 'connect'
+      && next?.chatgpt?.pending === true
+      && next?.chatgpt?.mode === 'browser'
+      && isVerifiedOpenAiUrl(next?.chatgpt?.url)
+    ) {
+      window.open(next.chatgpt.url, '_blank', 'noopener,noreferrer');
+      chatgptMessage = 'Opened ChatGPT sign-in in a new tab — no code needed.';
+    } else {
+      chatgptMessage = action === 'connect' ? 'Enter the code above on the OpenAI sign-in page.'
+        : action === 'cancel' ? 'Sign-in cancelled.'
+        : action === 'disconnect' ? 'ChatGPT disconnected.'
+        : 'Models refreshed.';
+    }
   } catch (error) {
     if (epoch === chatgptEpoch) {
       chatgptError = true;
@@ -319,6 +358,10 @@ document.addEventListener('click', async (event) => {
 
   if (event.target.closest('#chatgpt-connect-btn')) {
     await sendChatGptAction('connect');
+    return;
+  }
+  if (event.target.closest('#chatgpt-device-fallback-btn')) {
+    await sendChatGptAction('connect', 'device');
     return;
   }
   if (event.target.closest('#chatgpt-cancel-btn')) {

@@ -24,7 +24,6 @@ from .alarm_audio import AlarmAudio
 from .alarms import RestAlarms
 from .display_power import DisplayPower
 from .games import GameLibrary
-from .licensing import LicenseStore, license_router
 from .media import MediaMonitor
 from .macros import MacroStore, macro_router
 from .obs import ObsController, obs_router
@@ -157,7 +156,7 @@ class WidgetSearch(BaseModel):
 
 
 def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=None, alarm_path=None, apps_path=None,
-               obs_path=None, macros_path=None, pin_path=None, license_path=None, start_jarvis=False, start_assistant=False):
+               obs_path=None, macros_path=None, pin_path=None, start_jarvis=False, start_assistant=False):
     state_dir = ROOT / '.state/private'
     code = pairing_code or secrets.token_hex(4).upper()
     pairing = Pairing(code)
@@ -187,7 +186,6 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     macros = MacroStore(macros_path if macros_path is not None else (None if pairing_code else state_dir / 'macros.json'))
     approvals_bridge = ApprovalsBridge(chat)
     chatgpt_signin = ChatGptSignInBridge(chat)
-    licensing = LicenseStore(license_path if license_path is not None else (None if pairing_code else state_dir / 'license.json'))
 
     @asynccontextmanager
     async def lifespan(app):
@@ -262,7 +260,6 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     app.state.macros = macros
     app.state.approvals_bridge = approvals_bridge
     app.state.chatgpt_signin = chatgpt_signin
-    app.state.licensing = licensing
 
     def local(request):
         return request.client is not None and request.client.host in {'127.0.0.1', '::1'}
@@ -296,8 +293,7 @@ def create_app(pairing_code=None, device_db=None, voice_dir=None, focus_path=Non
     app.include_router(macro_router(macros, registry, obs, authenticate, owner, devices=devices, pin_store=pin_store))
     app.include_router(approvals_bridge_router(approvals_bridge, authenticate, devices=devices, pin_store=pin_store))
     app.include_router(chatgpt_signin_router(chatgpt_signin, owner))
-    app.include_router(license_router(licensing, authenticate, owner))
-    app.include_router(setup_router(state_dir, devices, voice, assistant, licensing, owner))
+    app.include_router(setup_router(state_dir, devices, voice, assistant, owner))
 
     @app.post('/api/widgets/locations')
     async def widget_locations(body: WidgetSearch, request: Request, device=Depends(authenticate)):
